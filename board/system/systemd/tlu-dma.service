@@ -1,0 +1,14 @@
+[Unit]
+Description=TLU cyclic DMA ring (loads tlu_dma_cyclic, /dev/tlu_dma)
+After=local-fs.target
+Before=tlu-web.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/etc/init.d/tlu-dma start
+ExecStop=/etc/init.d/tlu-dma stop
+TimeoutStartSec=30
+
+[Install]
+WantedBy=multi-user.target

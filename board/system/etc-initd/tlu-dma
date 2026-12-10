@@ -1,0 +1,74 @@
+#!/bin/sh
+### BEGIN INIT INFO
+# Provides:          tlu-dma
+# Required-Start:    $local_fs $syslog
+# Required-Stop:
+# Default-Start:     2 3 4 5
+# Default-Stop:      0 1 6
+# Short-Description: Load the TLU cyclic DMA kernel module at boot
+### END INIT INFO
+#
+# Tunables live in /etc/default/tlu-dma:
+#   TLU_DMA_DIR           where tlu_dma_cyclic.ko + tlu-dma-probe live
+#   TLU_DMA_NUM_PERIODS   ring segments (default 2048 -> 48 MB ring)
+#   TLU_DMA_PERIOD_SIZE   bytes per segment (default 24576, MUST equal the
+#                         PL AXIS TLAST period; never change this)
+#
+# defaults MUST be sourced before DIR is expanded, otherwise TLU_DMA_DIR from
+# /etc/default/tlu-dma is ignored and the script looks in the wrong directory.
+[ -r /etc/default/tlu-dma ] && . /etc/default/tlu-dma
+
+DIR=${TLU_DMA_DIR:-/home/root/ps-tlu/dma_sg_mode}
+KO=$DIR/tlu_dma_cyclic.ko
+LOG=/var/log/tlu-dma.log
+
+NUM=${TLU_DMA_NUM_PERIODS:-2048}
+PER=${TLU_DMA_PERIOD_SIZE:-24576}
+
+log() { echo "$@" ; echo "$@" >>"$LOG" 2>/dev/null ; }
+
+# insmod alone proves nothing: the ring is only checked when the first START
+# ioctl runs dmaengine_prep_dma_cyclic(). Verify, and unload on rejection so the
+# next attempt starts from a clean driver state.
+try_ring() {
+    _n=$1
+    /sbin/insmod "$KO" period_size="$PER" num_periods="$_n" 2>>"$LOG" || return 1
+    [ -c /dev/tlu_dma ] || { /sbin/rmmod tlu_dma_cyclic 2>/dev/null ; return 1 ; }
+    if "$DIR/tlu-dma-probe" >/dev/null 2>&1 ; then
+        log "tlu-dma: ok ($_n segments, $((_n * PER / 1024)) KB ring)" ; return 0
+    fi
+    log "tlu-dma: $_n segments rejected by prep_dma_cyclic"
+    /sbin/rmmod tlu_dma_cyclic 2>/dev/null
+    return 1
+}
+
+case "$1" in
+  start)
+    if [ -c /dev/tlu_dma ] ; then log "tlu-dma: already loaded" ; exit 0 ; fi
+    if [ ! -f "$KO" ] ; then log "tlu-dma: $KO not found" ; exit 1 ; fi
+    log "tlu-dma: insmod period_size=$PER num_periods=$NUM"
+    # 2048 needs the patched kernel (XILINX_DMA_NUM_DESCS=4096); 255 is the
+    # ceiling of an unpatched kernel, 128 is the module default.
+    for _n in "$NUM" 255 128 ; do
+        try_ring "$_n" && exit 0
+        [ "$_n" = 128 ] && break
+    done
+    log "tlu-dma: no ring size worked" ; exit 1
+    ;;
+  stop)
+    if [ -c /dev/tlu_dma ] ; then
+      /etc/init.d/tlu-web stop >/dev/null 2>&1
+      /sbin/rmmod tlu_dma_cyclic && log "tlu-dma: unloaded" || log "tlu-dma: rmmod failed"
+    fi
+    ;;
+  status)
+    if [ -c /dev/tlu_dma ] ; then
+      log "tlu-dma: loaded"
+      dmesg | grep -i "TLU cyclic DMA ready" | tail -1
+      exit 0
+    fi
+    log "tlu-dma: not loaded" ; exit 3
+    ;;
+  *)
+    echo "usage: $0 {start|stop|status}" ; exit 1 ;;
+esac

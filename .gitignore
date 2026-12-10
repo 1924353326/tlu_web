@@ -1,0 +1,14 @@
+# captures and generated data
+captures/
+*.bin
+*.csv
+!board/regmap-*.json
+
+# python
+__pycache__/
+*.pyc
+
+# logs / backups / scratch
+*.log
+*.bak*
+.tmp/

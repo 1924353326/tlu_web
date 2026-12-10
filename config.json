@@ -1,0 +1,24 @@
+{
+  "_comment": "TLU 控制台配置。换电脑、换板子、换网络都只改这一个文件。",
+
+  "board": {
+    "ip": "192.168.1.50",
+    "webPort": 8080,
+    "sshUser": "root",
+    "sshPass": "root",
+    "serialPort": "COM7",
+    "serialBaud": 115200
+  },
+
+  "pc": {
+    "ip": "192.168.1.10",
+    "netPort": 5001,
+    "outDir": "captures"
+  },
+
+  "stream": {
+    "seconds": 30,
+    "skip": 0,
+    "recvExtraSeconds": 10
+  }
+}

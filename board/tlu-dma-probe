@@ -1,0 +1,42 @@
+#!/usr/bin/python3
+"""Probe whether /dev/tlu_dma can actually start a cyclic transfer.
+
+Loading the module (insmod) only allocates the ring buffer, so it succeeds
+even when the number of segments is above what the kernel DMA driver can
+describe. The real limit only shows up when dmaengine_prep_dma_cyclic() runs,
+i.e. at the first START ioctl. This probe does START then STOP and exits
+non-zero when the driver rejected the ring size.
+
+Usage: tlu-dma-probe [dev]
+Exit:  0 = ring accepted, 1 = rejected / not available
+"""
+import fcntl
+import os
+import sys
+
+TLUDMA_START = 0x5401
+TLUDMA_STOP = 0x5402
+
+
+def main():
+    dev = sys.argv[1] if len(sys.argv) > 1 else "/dev/tlu_dma"
+    try:
+        fd = os.open(dev, os.O_RDWR)
+    except OSError:
+        return 1
+    try:
+        try:
+            fcntl.ioctl(fd, TLUDMA_START, 0)
+        except OSError:
+            return 1
+        try:
+            fcntl.ioctl(fd, TLUDMA_STOP, 0)
+        except OSError:
+            pass
+        return 0
+    finally:
+        os.close(fd)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,44 @@
+From 5f1b0c0e9e2a4b7fd2a51b6f2a1c9d0e3f4a5b6c Mon Sep 17 00:00:00 2001
+From: TLU tooling <root@wr-tlu-sd1>
+Date: Tue, 12 Nov 2026 10:00:00 +0800
+Subject: [PATCH] dma: xilinx: raise XILINX_DMA_NUM_DESCS from 255 to 4096
+
+The AXI DMA driver allocates a fixed pool of XILINX_DMA_NUM_DESCS buffer
+descriptors per channel and refuses to prepare a cyclic transfer with more
+segments than that (xilinx_axidma_alloc_tx_segment() returns NULL once
+free_seg_list is empty), so dmaengine_prep_dma_cyclic() rejects any ring
+deeper than 255 periods.
+
+That cap is an implementation detail, not a hardware limit: the BD ring is
+chained through the next_desc pointer and the hardware does not care about
+the length. 255 periods x 24576 B is only 6 MB, i.e. ~125 ms of a 2 MHz
+event stream; a short network stall then overwrites unread data.
+
+Raising the pool to 4096 lets the TLU console run 2048 periods (48 MB,
+~1 s) limited only by the coherent CMA pool. struct
+xilinx_axidma_tx_segment is __aligned(64), so 4096 entries cost ~256 KB of
+coherent memory, which is negligible on Zynq-7000.
+
+Upstream-Status: Inappropriate [board-local tuning; the value is a policy
+choice, not a bug fix]
+
+Signed-off-by: TLU tooling <root@wr-tlu-sd1>
+---
+ drivers/dma/xilinx/xilinx_dma.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/drivers/dma/xilinx/xilinx_dma.c b/drivers/dma/xilinx/xilinx_dma.c
+index 3f6a9c1b2..8d4e5f607 100644
+--- a/drivers/dma/xilinx/xilinx_dma.c
++++ b/drivers/dma/xilinx/xilinx_dma.c
+@@ -173,7 +173,7 @@
+ #define XILINX_DMA_BD_SOP		BIT(27)
+ #define XILINX_DMA_BD_EOP		BIT(26)
+ #define XILINX_DMA_COALESCE_MAX		255
+-#define XILINX_DMA_NUM_DESCS		255
++#define XILINX_DMA_NUM_DESCS		4096
+ #define XILINX_DMA_NUM_APP_WORDS	5
+ 
+ /* AXI CDMA Specific Registers/Offsets */
+-- 
+2.17.1

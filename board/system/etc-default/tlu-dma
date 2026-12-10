@@ -1,0 +1,14 @@
+# TLU cyclic DMA ring tuning (read by /etc/init.d/tlu-dma)
+#
+# 装到板子上的位置：/etc/default/tlu-dma
+# 换新板子时按本文件内容重建（详见 docs/使用手册.md §7.3）
+#
+# num_periods: ring segments. 2048 x 24576 B = 48 MB (~1.0 s of 2 MHz stream)
+#   Requires the patched kernel (XILINX_DMA_NUM_DESCS=4096). Unpatched kernel
+#   allows at most 255; the init script falls back to 128 on failure.
+TLU_DMA_NUM_PERIODS=2048
+# period_size MUST stay 24576: the PL asserts AXIS TLAST every 24576 bytes.
+TLU_DMA_PERIOD_SIZE=24576
+# userspace mmap of the ring: 1 = cacheable (CPU reads ~3x faster),
+# 0 = uncached coherent. cacheable costs one dma_sync per period.
+TLU_DMA_USER_CACHED=1

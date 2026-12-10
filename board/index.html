@@ -1,0 +1,2881 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TLU 控制台</title>
+<style>
+:root{
+  --bg:#080d18;--bg2:#0c1424;--panel:#101a2e;--panel2:#141f36;--panel3:#182541;
+  --line:#1c2a45;--line2:#25375a;--ink:#e9effc;--sub:#93a3bf;--dim:#5f6f8c;
+  --acc:#4c8dff;--acc-soft:rgba(76,141,255,.14);--acc2:#8b5cf6;
+  --ok:#2fbf71;--ok-soft:rgba(47,191,113,.14);
+  --warn:#f5a524;--warn-soft:rgba(245,165,36,.14);
+  --err:#f2555a;--err-soft:rgba(242,85,90,.14);
+  --info:#38bdf8;--info-soft:rgba(56,189,248,.14);
+  --shadow:0 10px 30px rgba(0,0,0,.35);--r:14px;
+  --mono:ui-monospace,"JetBrains Mono",Consolas,"Cascadia Mono",monospace;
+}
+[data-theme="light"]{
+  --bg:#eef2f8;--bg2:#e7edf6;--panel:#ffffff;--panel2:#f6f9fd;--panel3:#eef3fa;
+  --line:#dbe3ef;--line2:#c7d3e4;--ink:#0e1729;--sub:#41516b;--dim:#6c7b93;
+  --acc:#1d63e8;--acc-soft:rgba(29,99,232,.10);--acc2:#7c3aed;
+  --ok:#149a52;--ok-soft:rgba(20,154,82,.10);
+  --warn:#b7791f;--warn-soft:rgba(183,121,31,.12);
+  --err:#d63c41;--err-soft:rgba(214,60,65,.10);
+  --info:#0284c7;--info-soft:rgba(2,132,199,.10);
+  --shadow:0 8px 22px rgba(16,24,40,.08);
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:13.5px/1.55 -apple-system,"Segoe UI","Microsoft YaHei",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;overflow:hidden}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.app{display:grid;grid-template-columns:214px 1fr;grid-template-rows:58px 1fr 32px;
+  grid-template-areas:"hdr hdr" "side main" "foot foot";height:100vh}
+
+header{grid-area:hdr;display:flex;align-items:center;gap:14px;padding:0 18px;
+  background:linear-gradient(180deg,var(--panel),var(--bg2));border-bottom:1px solid var(--line);z-index:20}
+.brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:14.5px;letter-spacing:.3px}
+.brand .logo{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;
+  background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;font-size:13px;font-weight:800;
+  box-shadow:0 4px 14px rgba(76,141,255,.35)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--dim);flex:none;transition:.2s}
+.dot.on{background:var(--ok);box-shadow:0 0 0 4px var(--ok-soft)}
+.dot.off{background:var(--err);box-shadow:0 0 0 4px var(--err-soft)}
+.chips{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;
+  font-size:11.5px;border:1px solid var(--line2);background:var(--panel2);color:var(--sub);
+  font-family:var(--mono);white-space:nowrap}
+.chip b{color:var(--ink);font-weight:600}
+.chip.ok{border-color:rgba(47,191,113,.4);color:#8ee0b0;background:var(--ok-soft)}
+.chip.warn{border-color:rgba(245,165,36,.4);color:#f2c079;background:var(--warn-soft)}
+.chip.err{border-color:rgba(242,85,90,.4);color:#f4a0a3;background:var(--err-soft)}
+[data-theme="light"] .chip.ok{color:#0f7a41}[data-theme="light"] .chip.warn{color:#8a5a12}
+[data-theme="light"] .chip.err{color:#a8282c}
+.sp{flex:1}
+
+button{font:inherit;border-radius:9px;border:1px solid var(--line2);background:var(--panel2);
+  color:var(--ink);padding:7px 12px;cursor:pointer;transition:.14s;display:inline-flex;align-items:center;gap:6px}
+button:hover:not(:disabled){background:var(--panel3);border-color:var(--acc)}
+button:active:not(:disabled){transform:translateY(1px)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.pri{background:linear-gradient(135deg,var(--acc),#3a72e0);border-color:transparent;color:#fff;font-weight:600;
+  box-shadow:0 4px 16px rgba(76,141,255,.28)}
+button.pri:hover{filter:brightness(1.08)}
+button.sm{padding:5px 9px;font-size:12px;border-radius:8px}
+button.danger{color:var(--err);border-color:rgba(242,85,90,.35)}
+button.danger:hover{background:var(--err-soft);border-color:var(--err)}
+
+.side{grid-area:side;border-right:1px solid var(--line);background:var(--bg2);padding:12px 10px;
+  display:flex;flex-direction:column;gap:3px;overflow:auto}
+.nav-t{font-size:10.5px;letter-spacing:1.2px;color:var(--dim);padding:8px 10px 5px;text-transform:uppercase}
+.side a{display:flex;align-items:center;gap:9px;padding:8.5px 11px;border-radius:10px;color:var(--sub);
+  text-decoration:none;cursor:pointer;font-size:13px;transition:.13s;border:1px solid transparent;user-select:none}
+.side a:hover{background:var(--panel2);color:var(--ink)}
+.side a.on{background:var(--acc-soft);color:#a9c8ff;border-color:rgba(76,141,255,.28);font-weight:600}
+[data-theme="light"] .side a.on{color:#1d63e8}
+.side a .k{font-size:15px;opacity:.85;width:18px;text-align:center}
+.side a .kbd{margin-left:auto;font-size:10px;color:var(--dim);border:1px solid var(--line2);
+  border-radius:4px;padding:0 4px}
+.side .foot{margin-top:auto;padding:10px;font-size:11px;color:var(--dim);line-height:1.7}
+
+main{grid-area:main;overflow:auto;padding:16px 18px 26px}
+.view{display:none;animation:fade .18s ease}
+.view.on{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.page-h{display:flex;align-items:baseline;gap:10px;margin:0 0 14px}
+.page-h h2{margin:0;font-size:16.5px;font-weight:700;letter-spacing:.2px}
+.page-h p{margin:0;color:var(--dim);font-size:12px}
+
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;
+  box-shadow:var(--shadow)}
+.card>.h{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);
+  font-size:12.5px;font-weight:650;color:var(--sub)}
+.card>.h .tagm{margin-left:auto;font-size:10.5px;color:var(--dim);font-family:var(--mono);font-weight:400}
+.card>.b{padding:13px 14px}
+
+.kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:14px}
+@media(max-width:1500px){.kpis{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:900px){.kpis{grid-template-columns:repeat(2,1fr)}}
+.kpi{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);
+  padding:12px 13px;overflow:hidden;box-shadow:var(--shadow)}
+.kpi::after{content:"";position:absolute;inset:0 0 auto 0;height:2px;background:linear-gradient(90deg,var(--acc),transparent);opacity:.7}
+.kpi .lab{font-size:11px;color:var(--dim);display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.kpi .lab .i{font-size:13px}
+.kpi .val{font-family:var(--mono);font-size:23px;font-weight:700;line-height:1.15;letter-spacing:-.5px}
+.kpi .val small{font-size:12px;color:var(--dim);font-weight:500;margin-left:4px}
+.kpi .foot{display:flex;gap:5px;flex-wrap:wrap;margin-top:7px;min-height:18px}
+.kpi canvas{position:absolute;right:8px;bottom:8px;opacity:.65;pointer-events:none;width:100px;height:30px}
+
+.bar{height:5px;border-radius:4px;background:var(--panel3);overflow:hidden;margin-top:7px}
+.bar>i{display:block;height:100%;width:0;border-radius:4px;background:linear-gradient(90deg,var(--acc),var(--info));transition:width .35s}
+.bar>i.hot{background:linear-gradient(90deg,var(--warn),var(--err))}
+
+.charts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+@media(max-width:1100px){.charts{grid-template-columns:1fr}}
+canvas.chart{width:100%;height:170px;display:block}
+.legend{display:flex;gap:12px;font-size:11px;color:var(--sub);margin-top:6px;flex-wrap:wrap}
+.legend i{display:inline-block;width:9px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}
+
+table{width:100%;border-collapse:collapse}
+th{font-size:11px;font-weight:600;color:var(--dim);text-align:left;padding:7px 8px;
+  border-bottom:1px solid var(--line);background:var(--panel2);white-space:nowrap}
+td{padding:6px 8px;border-bottom:1px solid var(--line);font-size:12.5px;vertical-align:middle}
+tbody tr:hover td{background:var(--panel2)}
+tbody tr:last-child td{border-bottom:0}
+td.c,th.c{text-align:center}
+
+.sw{position:relative;width:36px;height:20px;border-radius:999px;background:var(--panel3);
+  border:1px solid var(--line2);cursor:pointer;transition:.16s;display:inline-block;vertical-align:middle}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;
+  background:var(--sub);transition:.16s}
+.sw.on{background:var(--ok-soft);border-color:rgba(47,191,113,.5)}
+.sw.on::after{left:18px;background:var(--ok)}
+
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:8px;overflow:hidden;background:var(--panel2)}
+.seg button{border:0;border-radius:0;background:transparent;padding:4px 10px;font-size:11.5px;color:var(--sub)}
+.seg button.on{background:var(--acc-soft);color:#a9c8ff;font-weight:600}
+[data-theme="light"] .seg button.on{color:#1d63e8}
+
+input.num,input.txt,select{background:var(--panel2);border:1px solid var(--line2);color:var(--ink);
+  border-radius:8px;padding:6px 9px;font:12.5px var(--mono);width:100%}
+input.num:focus,input.txt:focus,select:focus{outline:2px solid var(--acc-soft);border-color:var(--acc)}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.field{display:grid;grid-template-columns:1fr 110px;gap:10px;align-items:center;margin-bottom:9px}
+.field>label{font-size:12.5px;color:var(--sub)}
+.hint{grid-column:1/-1;font-size:11px;color:var(--dim);margin-top:-4px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:11px}
+
+.pills{display:flex;gap:6px;flex-wrap:wrap}
+.pill{border:1px solid var(--line2);background:var(--panel2);border-radius:999px;padding:4px 10px;
+  font-size:11.5px;color:var(--sub);cursor:pointer;user-select:none;transition:.13s}
+.pill:hover{border-color:var(--acc);color:var(--ink)}
+.pill.on{background:var(--acc-soft);border-color:rgba(76,141,255,.45);color:#a9c8ff}
+/* .pills 里的 <button>（如触发条件的 AND/OR、参与通道）也要有胶囊样式与 .on 高亮，
+   否则点击后 JS 加了 on 类却没有任何视觉变化 */
+.pills button{border-radius:999px;padding:4px 11px;font-size:11.5px;background:var(--panel2);color:var(--sub)}
+.pills button:hover:not(:disabled){background:var(--panel3);border-color:var(--acc);color:var(--ink)}
+.pills button.on{background:var(--acc-soft);border-color:rgba(76,141,255,.45);color:#a9c8ff;font-weight:600}
+[data-theme="light"] .pills button.on{color:#1d63e8}
+
+/* ---- 寄存器表：名称格 + 逐位说明 ---- */
+.regName{line-height:1.5}
+.regId{font-size:12px;font-weight:600;color:var(--ink)}
+.roTag{font-size:10px;color:var(--dim);border:1px solid var(--line2);border-radius:4px;padding:0 4px;margin-left:2px}
+.addrTag{font-size:10.5px;color:var(--dim);margin-left:4px}
+.modTag{font-size:10px;color:var(--acc);background:var(--acc-soft);border-radius:4px;padding:0 5px;margin-left:4px}
+.regDesc{font-size:11px;color:var(--sub);margin-top:2px}
+.regTools{margin-top:3px}
+.docBtn{padding:1px 6px;font-size:10px;border-radius:5px;line-height:1.5;white-space:nowrap}
+.docBtn.open{background:var(--acc-soft);border-color:rgba(76,141,255,.45);color:#a9c8ff}
+[data-theme="light"] .docBtn.open{color:#1d63e8}
+.regDocRow>td{padding:0!important;border-top:none!important}
+.regDoc{padding:6px 10px 10px 0}
+.docHead{display:flex;gap:10px;align-items:center;font-size:10.5px;color:var(--dim);margin-bottom:5px}
+.bitTable{width:100%;border-collapse:collapse;font-size:11px}
+.bitTable th{width:auto;text-align:left;font-size:10px;color:var(--dim);font-weight:500;
+  padding:2px 8px 2px 0;border:none;background:none}
+.bitTable td{padding:2px 8px 2px 0;border:none;vertical-align:top;line-height:1.55}
+.bitTable .bitSpan{width:72px;color:var(--acc);white-space:nowrap}
+.bitTable .bitW{width:34px;color:var(--dim);text-align:right;padding-right:12px}
+.bitTable .bitTxt{color:var(--sub)}
+.bitTable tr.reserved .bitSpan,.bitTable tr.reserved .bitTxt{color:var(--dim);opacity:.75}
+.pill.ok{background:var(--ok-soft);border-color:rgba(47,191,113,.4);color:#8ee0b0}
+.pill.warn{background:var(--warn-soft);border-color:rgba(245,165,36,.4);color:#f2c079}
+[data-theme="light"] .pill.ok{color:#0f7a41}[data-theme="light"] .pill.warn{color:#8a5a12}
+
+.bits{display:inline-flex;gap:2px}
+.bits i{width:13px;height:16px;border-radius:3px;background:var(--panel3);border:1px solid var(--line);
+  display:grid;place-items:center;font:9px var(--mono);color:var(--dim);cursor:pointer;font-style:normal}
+.bits i.on{background:var(--acc-soft);border-color:rgba(76,141,255,.5);color:#a9c8ff}
+.bits i:hover{border-color:var(--acc)}
+
+.note{font-size:11.5px;color:#e0b170;background:var(--warn-soft);border-left:2px solid var(--warn);
+  padding:7px 11px;border-radius:0 8px 8px 0;margin-top:10px;line-height:1.65}
+[data-theme="light"] .note{color:#7a4f0c}
+.note.info{color:#8fc7e8;background:var(--info-soft);border-color:var(--info)}
+[data-theme="light"] .note.info{color:#0b5880}
+
+.list{display:flex;flex-direction:column;gap:6px}
+.log{max-height:calc(100vh - 220px);overflow:auto;font-family:var(--mono);font-size:12px}
+.log .e{display:grid;grid-template-columns:64px 1fr;gap:9px;padding:5px 12px;border-bottom:1px solid var(--line)}
+.log .e .t{color:var(--dim)}
+.log .e.ok{color:#8ee0b0}.log .e.err{color:#f4a0a3}.log .e.act{color:#a9c8ff}
+[data-theme="light"] .log .e.ok{color:#0f7a41}[data-theme="light"] .log .e.err{color:#a8282c}
+[data-theme="light"] .log .e.act{color:#1d63e8}
+
+.toasts{position:fixed;right:16px;bottom:44px;display:flex;flex-direction:column;gap:8px;z-index:60}
+.toast{background:var(--panel);border:1px solid var(--line2);border-left:3px solid var(--acc);
+  border-radius:10px;padding:9px 13px;font-size:12.5px;box-shadow:var(--shadow);max-width:360px;
+  animation:slide .18s ease}
+.toast.ok{border-left-color:var(--ok)}.toast.err{border-left-color:var(--err)}
+@keyframes slide{from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:none}}
+
+footer{grid-area:foot;display:flex;align-items:center;gap:16px;padding:0 16px;font-size:11.5px;
+  color:var(--dim);background:var(--bg2);border-top:1px solid var(--line);font-family:var(--mono)}
+footer .sp{flex:1}
+.kbdk{border:1px solid var(--line2);border-radius:4px;padding:0 4px;font-size:10px;color:var(--sub)}
+.grid2{display:grid;grid-template-columns:1fr 340px;gap:12px;align-items:start}
+.grid2b{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+@media(max-width:1200px){.grid2,.grid2b{grid-template-columns:1fr}}
+.empty{color:var(--dim);font-size:12px;padding:14px;text-align:center}
+
+/* ---- DUT busy 大开关 / 阈值 / 采集 ---- */
+.bigsw{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.bigsw button{font-size:13.5px;padding:11px 20px;font-weight:600}
+.card.hl{border-color:rgba(245,165,36,.45)}
+.thrgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px 22px}
+@media(max-width:900px){.thrgrid{grid-template-columns:1fr}}
+.thrrow{display:grid;grid-template-columns:42px 1fr 86px 30px;gap:9px;align-items:center}
+.thrrow .chn{font-family:var(--mono);font-size:12px;color:var(--sub)}
+.thrrow input[type=range]{width:100%}
+.thrrow .unit{font-size:11px;color:var(--dim)}
+.thrrow.dirty .chn{color:var(--warn)}
+.capitem{display:flex;align-items:center;gap:10px;padding:7px 12px;border-bottom:1px solid var(--line);font-size:12px}
+.capitem .nm{flex:1;font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.capitem a{color:var(--acc);text-decoration:none;border:1px solid var(--line2);border-radius:6px;padding:1px 7px}
+.live3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}
+@media(max-width:900px){.live3{grid-template-columns:1fr}}
+.live3 .lv{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.live3 .lv .lab{font-size:11px;color:var(--dim);margin-bottom:5px}
+.live3 .lv .val{font-family:var(--mono);font-size:20px;font-weight:700;line-height:1.2;letter-spacing:-.4px}
+.live3 .lv .val small{font-size:11px;color:var(--dim);font-weight:500;margin-left:3px}
+.live3 .lv .sub{font-size:10.5px;color:var(--dim);margin-top:4px;opacity:.85}
+.live3 .lv.warn{border-color:rgba(245,165,36,.45)}
+.live3 .lv.warn .val{color:var(--warn)}
+.live3 .lv.err{border-color:rgba(242,85,90,.45)}
+.live3 .lv.err .val{color:var(--err)}
+.wrbits{gap:1px}
+.wrbits i{width:9px;height:13px;border-radius:2px;font-size:8px}
+#wRegBody td{font-size:11.5px;padding-top:5px;padding-bottom:5px}
+#wRegBody td:nth-child(6){min-width:200px}
+/* WR 终端：stat 长行较多，字号收一点更耐看 */
+#wCmdOut { font-size: 11px; line-height: 1.5; }
+/* 仪表盘：时钟源切换 / 8 路计数 / 触发统计 */
+.clkseg { margin-top: 9px; }
+.clkseg button { min-width: 84px; }
+.g8 { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; }
+.g8 .c8c { border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; background: var(--panel2); min-width: 0; }
+.g8 .c8h { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; font-size: 10.5px; color: var(--dim); }
+.g8 .c8h b { color: var(--sub); font-weight: 600; letter-spacing: .04em; }
+.g8 .c8h span { font-family: var(--mono); color: var(--acc); white-space: nowrap; }
+.g8 .c8v { font-family: var(--mono); font-size: 15px; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.g8 .c8b { height: 3px; border-radius: 2px; background: var(--panel3); margin-top: 7px; overflow: hidden; }
+.g8 .c8b i { display: block; height: 100%; background: var(--acc); border-radius: 2px; }
+.grid2e { display: grid; grid-template-columns: 1fr 340px; gap: 12px; margin-bottom: 14px; }
+.grid2e > .card { display: flex; flex-direction: column; }
+.grid2e > .card > .b { flex: 1; }
+.t4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+@media (max-width: 1100px) { .t4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.t2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 6px; }
+.t2 .tc, .t4 .tc { border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; background: var(--panel2); min-width: 0; }
+.t2 .tc .tl, .t4 .tc .tl { font-size: 10.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t2 .tc .tv, .t4 .tc .tv { font-family: var(--mono); font-size: 19px; font-weight: 700; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t2 .tc .ts, .t4 .tc .ts { font-family: var(--mono); font-size: 10.5px; color: var(--acc); }
+.trow { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.trow:last-of-type { border-bottom: 0; }
+.trow .tl { font-size: 11.5px; color: var(--sub); }
+.trow .tv { font-family: var(--mono); font-size: 15px; white-space: nowrap; }
+@media (max-width: 1500px) { .g8 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 780px) { .g8 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* ---- .bin 解包 ---- */
+.dz{border:1px dashed var(--line2);border-radius:10px;padding:12px;transition:.15s;text-align:left}
+.dz.on{border-color:var(--acc);background:var(--acc-soft)}
+.bintb td{font-size:11.5px;padding:4px 8px}
+.bintb td.n{font-variant-numeric:tabular-nums}
+.binkind{font-size:11px;padding:1px 6px;border-radius:6px;background:var(--warn-soft);color:var(--warn)}
+.binkind.err{background:var(--err-soft);color:var(--err)}
+.binkind.info{background:var(--info-soft);color:var(--info)}
+.edgegrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;margin-top:2px}
+.edgegrid .erow{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--sub)}
+.edgegrid .erow .eid{width:28px;flex:none;font-family:var(--mono);color:var(--dim)}
+.edgegrid .erow .seg{flex:1;display:flex}
+.edgegrid .erow .seg button{flex:1;padding:2px 4px;font-size:11px}
+@media (max-width:1200px){.edgegrid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+
+<header>
+  <div class="brand"><span class="logo">T</span>TLU 控制台</div>
+  <span class="dot" id="dot" title="连接状态"></span>
+  <div class="chips" id="hdrChips"></div>
+  <span class="sp"></span>
+  <button class="sm" id="bPause" title="暂停/继续实时刷新 (P)">⏸ 暂停</button>
+  <button class="sm" id="bRead" title="从板子读回全部配置 (R)">⟳ 读取配置</button>
+  <button class="sm" id="bTheme" title="切换深色/浅色">◐ 主题</button>
+</header>
+
+<nav class="side">
+  <div class="nav-t">监控</div>
+  <a data-v="dash" class="on"><span class="k">◎</span>仪表盘<span class="kbd">1</span></a>
+  <div class="nav-t">配置</div>
+  <a data-v="dut"><span class="k">▤</span>DUT 输出<span class="kbd">2</span></a>
+  <a data-v="dir"><span class="k">⇄</span>信号方向<span class="kbd">0</span></a>
+  <a data-v="trig"><span class="k">⚡</span>触发逻辑<span class="kbd">3</span></a>
+  <a data-v="shutter"><span class="k">◔</span>快门序列<span class="kbd">4</span></a>
+  <div class="nav-t">信号</div>
+  <a data-v="thr"><span class="k">⌁</span>阈值电压<span class="kbd">8</span></a>
+  <a data-v="net"><span class="k">⇢</span>以太网直传<span class="kbd">-</span></a>
+  <div class="nav-t">工具</div>
+  <a data-v="regs"><span class="k">⌗</span>寄存器表<span class="kbd">5</span></a>
+  <a data-v="presets"><span class="k">◈</span>预设方案<span class="kbd">6</span></a>
+  <a data-v="log"><span class="k">≡</span>操作日志<span class="kbd">7</span></a>
+  <div class="nav-t">White Rabbit</div>
+  <a data-v="wr"><span class="k">⚓</span>WR 同步<span class="kbd">W</span></a>
+  <div class="foot">
+    设备 <b id="fBrand">wr-tlu-sd</b><br>
+    <span id="fBase">0x40000000</span> · <span id="fVer">—</span>
+  </div>
+</nav>
+
+<main>
+
+<section class="view on" id="v-dash">
+  <div class="page-h"><h2>仪表盘</h2><p>实时状态 · 每秒刷新</p></div>
+  <div class="kpis">
+    <div class="kpi"><div class="lab"><span class="i">◷</span>时钟源与锁定</div>
+      <div class="val" id="k-clk" style="font-size:20px">—</div>
+      <div class="seg clkseg" id="clkSeg"><button data-src="0">板载晶振</button><button data-src="1">WR 白兔</button></div>
+      <div class="foot" id="k-clk-f"></div></div>
+    <div class="kpi"><div class="lab"><span class="i">▤</span>FIFO 水位</div>
+      <div class="val" id="k-fifo">—<small>/ 8191</small></div>
+      <div class="bar"><i id="k-fifo-bar"></i></div>
+      <canvas id="k-fifo-spark"></canvas>
+      <div class="foot" id="k-fifo-f"></div></div>
+    <div class="kpi"><div class="lab"><span class="i">⚡</span>触发计数</div>
+      <div class="val" id="k-post">—<small>post</small></div>
+      <canvas id="k-post-spark"></canvas>
+      <div class="foot" id="k-post-f"></div></div>
+    <div class="kpi"><div class="lab"><span class="i">∿</span>输入沿计数</div>
+      <div class="val" id="k-thr">—</div><div class="foot" id="k-thr-f"></div></div>
+    <div class="kpi"><div class="lab"><span class="i">◔</span>时间同步</div>
+      <div class="val" id="k-sec">—<small>TAI s</small></div><div class="foot" id="k-sec-f"></div></div>
+    <div class="kpi"><div class="lab"><span class="i">⏺</span>记录使能</div>
+      <div class="val" id="k-rec">—</div><div class="foot" id="k-rec-f"></div></div>
+  </div>
+
+  <div class="charts">
+    <div class="card"><div class="h">FIFO 水位历史<span class="tagm">sts(13) · 最近 300 点</span></div>
+      <div class="b"><canvas class="chart" id="c-fifo"></canvas>
+        <div class="legend"><span><i style="background:var(--acc)"></i>FIFO 字数</span>
+          <span><i style="background:var(--warn)"></i>80% 水位线</span></div></div></div>
+    <div class="card"><div class="h">触发 / 输入速率<span class="tagm">每秒增量</span></div>
+      <div class="b"><canvas class="chart" id="c-rate"></canvas>
+        <div class="legend"><span><i style="background:var(--ok)"></i>触发 post</span>
+          <span><i style="background:var(--info)"></i>输入沿总和</span></div></div></div>
+  </div>
+
+  <div class="card" style="margin-bottom:14px">
+    <div class="h">输入计数与触发统计<span class="tagm" id="c8-tag">sts(20..27)</span></div>
+    <div class="b">
+      <div class="g8" id="c8"></div>
+      <div class="t4" id="trigBox"></div>
+      <div class="acts" id="rstActs" style="margin-top:10px">
+        <button class="sm" id="q-serdrst" title="cfg(14) bit0：脉冲复位 8 路 ISERDES（解串器重新训练，期间数据无效）">复位 ISERDES</button>
+        <button class="sm" id="q-cntrst" title="cfg(14) bit1：脉冲清零 ch0…ch7 的输入触发计数器（post/pre 不受影响）">复位输入触发计数器</button>
+        <span id="serdesSt" style="margin-left:auto;font-size:11px;color:var(--dim);font-family:var(--mono)"></span>
+      </div>
+      <div class="note" style="margin:10px 0 0">sts(20)…sts(27) 分别是 ch0…ch7 的上升沿累计计数（32 位，回绕），每格右上角为相对上一帧的增量速率；
+        post / pre 由 T0 清零，是「自上次 T0 以来」的计数。<span id="trigVeto"></span><br>
+        两个复位都是 cfg(14) 的电平位，页面会写成 1 → 等 25 ms → 写 0；复位输入触发计数器只清 ch0…ch7，        不会动 post / pre（那是 T0 的事），也不影响 FIFO。</div>
+    </div></div>
+
+  <div class="grid2">
+    <div class="card"><div class="h">快速操作<span class="tagm">会立刻作用到 PL</span></div>
+      <div class="b"><div class="acts" style="margin-top:0">
+        <button class="pri" id="q-init">一键初始化</button>
+        <button id="q-veto-on">关触发流</button>
+        <button id="q-veto-off">开触发流</button>
+        <button id="q-ignfull">忽略 buffer 满：切换</button>
+        <button id="q-fifo">清空 FIFO</button>
+        <button id="q-run">RunActive 脉冲</button>
+        <button id="q-pll">PLL 软复位</button>
+      </div>
+      <div class="note">一键初始化 = 关流 → 清参数 → SERDES 复位 → LUT 清零并装载 → 使能外部触发 → 清 FIFO → RunActive 脉冲 → 开流。板子刚上电、状态不明时先点它。</div>
+      </div></div>
+    <div class="card"><div class="h">最近操作<span class="tagm" id="dash-log-n">0</span></div>
+      <div class="b list" id="dash-log"><div class="empty">还没有操作</div></div></div>
+  </div>
+</section>
+
+<section class="view" id="v-thr">
+  <div class="page-h"><h2>阈值电压</h2><p>AXI IIC @0x41600000 → DA1 0x3E（ch0~3）/ DA2 0x26（ch4~7） · 阈值 −1300…+1300 mV</p></div>
+  <div class="card">
+    <div class="h">8 通道阈值<span class="tagm" id="thrState">—</span></div>
+    <div class="b">
+      <div class="thrgrid" id="thrGrid"></div>
+      <div class="acts">
+        <button class="pri" id="bThrAll">全部写入</button>
+        <button class="sm" id="bThrZero">全设 0 mV</button>
+        <button class="sm" id="bThrRead">读回上次设定</button>
+        <button class="sm" id="bThrScan">总线扫描</button>
+      </div>
+      <div class="note" id="thrNote">换算：Vth = 2.6·D/65536 − 1.3 V，所以 D = (Vth+1.3)/2 ÷ 1.3 × 65536。
+        每次写 4 字节报文：器件地址、通道命令、高字节、低字节。</div>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="v-net">
+  <div class="page-h"><h2>以太网直传</h2><p>DMA → DDR 环形缓冲 → 用户态 mmap → TCP 推到电脑 · <b>板端不落盘</b></p></div>
+  <div class="grid2b">
+    <div class="card"><div class="h">推流设置<span class="tagm" id="netState">—</span></div>
+      <div class="b">
+        <div class="field"><label>电脑 IP</label><input class="num" id="netHost" value="192.168.1.10" style="width:150px">
+          <div class="hint">运行 <code>net-recv.py</code> 的那台机器，板子要能 ping 通</div></div>
+        <div class="field"><label>端口</label><input class="num" id="netPort" value="5001" style="width:90px">
+          <div class="hint">默认 5001，与接收端 <code>--port</code> 一致</div></div>
+        <div class="field"><label>时长</label><input class="num" id="netSecs" value="30" style="width:90px">
+          <div class="hint">秒；到点自动停，也可随时点「停止」</div></div>
+        <div class="field"><label>起始跳过</label><input class="num" id="netSkip" value="0" style="width:90px">
+          <div class="hint">丢掉最前面 N 个周期（环里可能是旧数据）</div></div>
+        <div class="field"><label>保存到电脑</label><input class="num" id="netOut" style="width:100%" value=".\artifacts-wr-tlu\net\run.bin">
+          <div class="hint">接收端写文件的路径（<b>电脑本地</b>，不是板子）。以 <code>\</code> 或 <code>/</code> 结尾表示"给个目录"，会自动补 <code>net-年月日-时分秒.bin</code>；留空用默认目录。改完会自动记在浏览器里。</div>
+          <div class="hint" id="netOutHint"></div></div>
+        <div class="acts"><button class="pri" id="bNetStart">开始直传</button>
+          <button class="warn" id="bNetStop">停止</button></div>
+        <div class="chips" id="netChips" style="margin-top:10px"></div>
+        <div class="note">开始后板子会 <code>ioctl(TLUDMA_START)</code> + <code>mmap</code> 环形缓冲，
+          每个周期发一帧（20 B 头 + 24576 B 原始数据）到上面的地址，
+          <b>全程不写 SD / 不写 tmpfs</b>。所以采集按钮那个 503 MB 上限跟这里无关。</div>
+      </div></div>
+    <div class="card"><div class="h">运行状态<span class="tagm" id="netRate">—</span></div>
+      <div class="b">
+        <div class="live3" id="netLive">
+          <div class="lv"><div class="lab">PL 事件率</div><div class="val" id="netLivePl">—</div>
+            <div class="sub">sts(20) 差分 · <span id="netLiveLoad">—</span> 负载</div></div>
+          <div class="lv"><div class="lab">占链路能力</div><div class="val" id="netLiveCeil">—</div>
+            <div class="sub">参考上限 <span id="netLiveCap">36.10</span> MB/s</div></div>
+          <div class="lv"><div class="lab">事件丢失率</div><div class="val" id="netLiveDrop">—</div>
+            <div class="sub" id="netLiveDropSub">PL 产生 ÷ 实际进环</div></div>
+        </div>
+        <div class="list" id="netInfo"><div class="empty">还没有开始</div></div>
+        <div class="h" style="margin-top:14px">DMA 环（DDR）</div>
+        <div class="b" style="padding-top:0"><div class="chips" id="netDma"></div>
+          <div class="note">环越小缓冲越浅：<code>buf_len ÷ 速率</code> 就是能容忍的网络卡顿时间。
+            加深要重载模块：<code>/sbin/insmod tlu_dma_cyclic.ko num_periods=2048</code>（48 MB）。
+            上限由内核描述符池决定：255（未打补丁）/ 4095（<code>XILINX_DMA_NUM_DESCS=4096</code>）。</div></div>
+        <div class="h" style="margin-top:14px">电脑端接收</div>
+        <div class="b" style="padding-top:0">
+          <div class="note">在电脑上先跑这个，再点「开始直传」：</div>
+          <pre class="cmd" id="netCmd" style="margin:8px 0 0;white-space:pre-wrap;word-break:break-all"></pre>
+          <div class="acts" style="margin-top:8px"><button class="sm" id="bNetCopy">复制命令</button></div>
+        </div>
+      </div></div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <div class="h">数据解包 / 断号检查<span class="tagm" id="binTag">未选择文件</span></div>
+    <div class="b">
+      <div class="dz" id="binDrop">
+        <input type="file" id="binFile" accept=".bin" style="display:none">
+        <button class="pri" id="bBinPick">选择 .bin 文件</button>
+        <span class="hint" style="margin-left:10px">或直接拖进来 · 浏览器本地解析，不上传板子</span>
+        <div class="hint" id="binName" style="margin-top:8px">还没有选择文件</div>
+      </div>
+      <div class="field" style="margin-top:12px"><label>记录大小（字节）</label>
+        <input class="num" id="binRec" value="24" style="width:70px">
+        <div class="hint">当前固定 24 B（3 × u64）。锚点不符时会自动逐字节向后找下一个有效记录</div></div>
+      <div class="acts">
+        <button class="pri" id="bBinRun">开始解包</button>
+        <button class="warn" id="bBinStop">停止</button>
+        <button class="sm" id="bBinCsv">导出异常 CSV</button>
+        <button class="sm" id="bBinData">导出解包 CSV</button>
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--sub)">上限 <input class="num" id="binCsvLim" value="200000" style="width:92px"> 行</label>
+      </div>
+      <div class="bar" style="margin-top:10px"><i id="binBar" style="width:0%"></i></div>
+      <div class="kpis" style="margin-top:12px">
+        <div class="kpi"><div class="lab">有效记录</div><div class="val" id="binK1">—</div><div class="foot" id="binK1f">条（24 B）</div></div>
+        <div class="kpi"><div class="lab">触发号范围</div><div class="val" id="binK2" style="font-size:15px">—</div><div class="foot" id="binK2f">evt_no</div></div>
+        <div class="kpi"><div class="lab">触发号异常</div><div class="val" id="binK3">—</div><div class="foot" id="binK3f">断号 / 重号 / 回退 / 跳变</div></div>
+        <div class="kpi"><div class="lab">缺失条数</div><div class="val" id="binK4">—</div><div class="foot" id="binK4f">按触发号推算</div></div>
+        <div class="kpi"><div class="lab">栅格错位</div><div class="val" id="binK5">—</div><div class="foot" id="binK5f">字节 / 重同步次数</div></div>
+        <div class="kpi"><div class="lab">实测记录率</div><div class="val" id="binK6" style="font-size:17px">—</div><div class="foot" id="binK6f">按亚秒计数推算</div></div>
+      </div>
+      <div class="list" style="max-height:300px;overflow:auto;margin-top:12px">
+        <table class="bintb"><thead><tr><th>#</th><th>偏移</th><th>类型</th><th>上一条</th><th>当前</th><th>缺口</th><th>相对时间</th><th id="binAbsTh">绝对时间（TAI）</th></tr></thead>
+          <tbody id="binRows"><tr><td colspan="8" class="empty">还没有解析</td></tr></tbody></table>
+      </div>
+      <div class="note" id="binNote">判据只有一条：触发号 evt_no 是否逐条 +1。断号 = 中间少了 n 条（缺失条数按差值累加）；重号 = 同一条被采了两次；回退 / 跳变 = 环里翻到了上一次采集的旧数据，触发号不连续。时间只用来给异常定位，不参与连续性判定：相对时间是距首条多少秒（6 位小数），绝对时间取自记录自身的 sec + subsec×25 ns（TAI 秒.纳秒）。栅格错位（每 24 B 的锚点 w2 bit31:6 = 0x3FFFFFF 对不上）说明 PL 侧丢过非整数条记录。「导出解包 CSV」把每条记录原样展开成一行（偏移 / 触发号 / 事件类型 / 变量 / 秒 / 亚秒 / 时间 / 状态 / t0…t7 / w0,w1,w2），行数上限可调（默认 20 万行，浏览器内存限制）；整份文件（几百万条）请用 <code>pc\bin2csv.py</code> 在电脑上转，不受内存限制。</div>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="v-dut">
+  <div class="page-h"><h2>DUT 输出与接口模式</h2><p>cfg(0) DUTMaskW · cfg(1) IgnoreDUTBusyW · cfg(3)(4) 接口模式</p></div>
+  <div class="card">
+    <div class="h">8 路 HDMI 通道<span class="tagm" id="dut-mask">mask 0x0000</span></div>
+    <div class="b" style="padding-top:0"><table>
+      <thead><tr><th style="width:110px">通道</th><th class="c" style="width:70px">使能</th>
+        <th style="width:150px">接口模式</th><th style="width:150px">AIDA 输出源</th>
+        <th class="c" style="width:110px">忽略 busy</th><th class="c" style="width:120px">主动否决</th>
+        <th class="c" style="width:96px">本行</th></tr></thead>
+      <tbody id="dutBody"></tbody>
+    </table>
+    <div class="acts">
+      <button class="pri" id="bDut">应用全部</button>
+      <button class="sm" id="bDutOn">全部使能</button>
+      <button class="sm" id="bDutOff">全部关闭</button>
+      <button class="sm" id="bBusyOn">忽略 busy：全开</button>
+      <button class="sm" id="bBusyOff">忽略 busy：全关</button>
+      <button class="sm" id="bShutVeto">忽略快门 veto：开</button>
+      <button class="sm" id="bShutVetoOff">忽略快门 veto：关</button>
+    </div>
+    <div class="note">bit i = HDMI(i+1)。<b>DUTMaskW 只控制 trigger / reset 输出与 busy 参与 veto，shutter 与 CLK 输出不受它控制。</b>AIDA 模式下可选输出“触发号”或“T0”；EUDET 模式用 cfg(4) 设主动否决。
+      <br>这里的「接口模式」只决定协议；<b>引脚到底是输入还是输出，由「信号方向」页的 cfg(32~36) 决定</b>——换模式后请到那一页按 EUDET / AIDA 一键设置方向，否则线不会跟着动。
+      <br>没接 HDMI 信号源时必须把「忽略 busy」全开，否则 DUT busy 会把所有触发否决掉——现象就是 <b>post 一直不动、FIFO 塞满 8191</b>。</div>
+    </div></div>
+</section>
+
+<section class="view" id="v-dir">
+  <div class="page-h"><h2>HDMI 信号方向</h2><p>cfg(32) BUSY · cfg(33) CONT · cfg(34) TRIG · cfg(35) SPARE · cfg(36) CLK，每位的 1 = 该路由 FPGA 驱动输出</p></div>
+  <div class="card">
+    <div class="h">按模式一键设置<span class="tagm" id="dirMode">未选择</span></div>
+    <div class="b">
+      <div class="pills" id="dirPreset">
+        <button data-m="eudet">EUDET（TRIG/CONT 输出 · BUSY/CLK 输入）</button>
+        <button data-m="aida">AIDA（只有 BUSY 输入，其余输出）</button>
+        <button data-m="in">全输入</button>
+        <button data-m="out">全输出</button>
+      </div>
+      <div class="note" style="margin-top:10px">使能位 <b>1 = 该信号线由 FPGA 驱动（输出）</b>，<b>0 = FPGA 当输入（高阻）</b>。这一组使能决定引脚方向，与「接口模式」（cfg(3)(4) AIDA/EUDET）是两件事——<b>选了模式还得把方向写下去</b>。
+        <br>上电默认全 0（全输入），和原来板子按固定接线工作的状态不同；只改接口模式而不写方向，会出现“模式选了但线没动”。</div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <div class="h">逐通道方向<span class="tagm" id="dirState">—</span></div>
+    <div class="b" style="padding-top:0"><table>
+      <thead><tr><th style="width:110px">通道</th><th class="c">BUSY</th><th class="c">CONT</th><th class="c">TRIG</th><th class="c">SPARE</th><th class="c">CLK</th></tr></thead>
+      <tbody id="dirBody"></tbody>
+    </table>
+    <div class="acts">
+      <button class="pri" id="bDir">写入方向</button>
+      <button class="sm" id="bDirLoad">从板子读</button>
+      <button class="sm" id="bDirFromMode">按接口模式生成</button>
+      <button class="sm" id="bDirIn">全输入</button>
+      <button class="sm" id="bDirOut">全输出</button>
+    </div>
+    <div class="note">点格子切换：<b>亮 = 输出（FPGA 驱动）</b>，灰 = 输入。<b>BUSY 正常是输入</b>（DUT → FPGA）；EUDET 模式 TRIG/CONT 输出、SPARE 不用；AIDA（含带触发号）模式只有 BUSY 输入，TRIG/CONT/SPARE/CLK 全输出。板上真实方向回读在 sts(48~52)，鼠标悬停右上角状态可看。</div>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="v-trig">
+  <div class="page-h"><h2>触发逻辑</h2><p>cfg(18~25) 8 个 LUT · cfg(26) 装载 · cfg(15)(16)(17) 边沿/间隔/关流 · cfg(27~30) 脉宽</p></div>
+  <div class="grid2b">
+    <div class="card"><div class="h">触发条件<span class="tagm">8 通道 AND / OR · 一次生成 8 个 LUT</span></div>
+      <div class="b">
+        <div style="font-size:12px;color:var(--sub);margin-bottom:6px">触发方式</div>
+        <div class="pills" style="margin-bottom:10px" id="aoMode">
+          <button data-v="and">AND（全部满足）</button>
+          <button data-v="or" class="on">OR（任一满足）</button>
+        </div>
+        <div style="font-size:12px;color:var(--sub);margin-bottom:6px">参与触发的通道（点亮 = 参与）</div>
+        <div class="pills" id="aoCh"></div>
+        <div style="font-size:12px;color:var(--sub);margin:10px 0 6px">快捷预设</div>
+        <div class="pills" id="aoPresets"></div>
+        <div class="acts"><button class="pri" id="bAo">写入并装载</button></div>
+        <div class="chips" id="aoLuts" style="margin-top:10px"></div>
+        <div class="note">AND = 勾选的通道<b>同时</b>为 1 才触发；OR = <b>任意一个</b>为 1 就触发。
+          ch5~ch7 选 LUT（共 8 个），ch0~ch4 是表内地址，所以一次生成并写入全部 8 个 LUT、再全局装载（cfg26）。
+          「清零」= 不勾任何通道，8 个 LUT 全写 0（不触发）。用外部信号发生器时，下面「内部触发间隔」保持 0。</div>
+      </div></div>
+
+    <div>
+      <div class="card" style="margin-bottom:12px"><div class="h">触发参数<span class="tagm" id="trig-reg"></span></div>
+        <div class="b">
+          <div class="field"><label>内部触发间隔</label><input class="num" id="pItv" value="0">
+            <div class="hint">µs，0 = 关闭；寄存器值 = µs×160+2</div></div>
+          <input type="range" id="pItvR" min="0" max="200" step="0.5" value="0">
+          <div class="field" style="margin-top:10px"><label>脉冲展宽</label><input class="num" id="pWid" value="25">
+            <div class="hint">ns，6.25 步进，0 = 最窄，最大 200 ns</div></div>
+          <div class="field"><label>脉冲延迟</label><input class="num" id="pDly" value="0">
+            <div class="hint">ns，6.25 步进</div></div>
+          <div style="font-size:12px;color:var(--sub);margin:4px 0 6px">触发沿（cfg(15) InvertEdgeW · 改动立即生效）</div>
+          <div class="edgegrid" id="edgeBox"></div>
+          <div class="acts" style="margin-top:6px">
+            <button class="sm" id="bEdgeRiseAll">全部上升沿</button>
+            <button class="sm" id="bEdgeFallAll">全部下降沿</button>
+          </div>
+          <div class="hint" style="margin-top:6px">负脉冲（平时为高、脉冲期间为低）的<b>脉冲起始是下降沿</b>；
+            选「下降沿」，事件时间戳才落在脉冲前沿。注意 sts(20~27) 的 8 路计数恒为<b>上升沿</b>，不受这里影响。</div>
+          <div class="acts"><button class="pri" id="bParam">应用参数</button></div>
+        </div></div>
+
+      <div class="card"><div class="h">触发流<span class="tagm">cfg(17) TriggerVetoW</span></div>
+        <div class="b">
+          <div style="font-size:11px;color:var(--dim);margin-bottom:6px">bit0 · 内部触发否决（关触发流）</div>
+          <div class="acts" style="margin-top:0">
+            <button class="pri" id="bVetoOff">开触发流</button>
+            <button class="warn" id="bVetoOn">关触发流</button>
+          </div>
+          <div style="font-size:11px;color:var(--dim);margin:12px 0 6px">bit1 · 忽略 buffer 满（固件新增，写 1 后 FIFO 满不再否决触发）</div>
+          <div class="acts" style="margin-top:0">
+            <button class="pri" id="bIgnFullOn">忽略 buffer 满：开</button>
+            <button class="sm" id="bIgnFullOff">忽略 buffer 满：关</button>
+          </div>
+          <div class="chips" style="margin-top:10px" id="vetoChips"></div>
+          <div class="note info">关触发流只是让 PL 不再产生 trigger，已经进 FIFO 的事件不会丢；改参数前建议先关，改完再开。<br>
+          <b>忽略 buffer 满</b>是 2026-11 新固件加的：打开后即使事件缓冲满也不再整体否决触发（旧固件 FIFO 满就停，表现为 post 计数不动）。不采集时 FIFO 必然会满，调试时建议打开。</div>
+        </div></div>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="v-shutter">
+  <div class="page-h"><h2>快门序列</h2><p>cfg(5) ControlW · cfg(6) 源选择 · cfg(7~10) 时间 · cfg(11) RunActive</p></div>
+  <div class="grid2b">
+    <div class="card"><div class="h">时序参数<span class="tagm">单位 µs（寄存器 = µs×40）</span></div>
+      <div class="b">
+        <div class="pills" style="margin-bottom:12px">
+          <span class="pill" id="shEn">使能序列</span>
+          <span class="pill" id="shCyc">内部循环</span>
+          <span class="pill" id="shRun">RunActive</span>
+        </div>
+        <div class="field"><label>T1 快门开</label><input class="num" id="shT1" value="100"></div>
+        <div class="field"><label>T2 解除 veto</label><input class="num" id="shT2" value="200"></div>
+        <div class="field"><label>T3 快门关</label><input class="num" id="shT3" value="400"></div>
+        <div class="field"><label>循环周期</label><input class="num" id="shPer" value="1000">
+          <div class="hint">要求 T1 &lt; T2 &lt; T3 ≤ 周期</div></div>
+        <div class="field"><label>Emin 源</label><select id="shSel"></select></div>
+        <div class="acts"><button class="pri" id="bShut">应用快门配置</button>
+          <button class="sm" id="bShutVeto2">忽略快门 veto</button></div>
+        <div class="note">RunActive 由 0→1 才产生 T0；T0 会清零 Pre/PostVeto 计数。</div>
+      </div></div>
+    <div class="card"><div class="h">时序预览<span class="tagm" id="shCheck"></span></div>
+      <div class="b"><canvas class="chart" id="c-shutter" style="height:160px"></canvas>
+        <div class="legend"><span><i style="background:var(--ok)"></i>快门开</span>
+          <span><i style="background:var(--warn)"></i>veto 有效</span>
+          <span><i style="background:var(--acc)"></i>T0</span></div>
+      </div></div>
+  </div>
+</section>
+
+<section class="view" id="v-regs">
+  <div class="page-h"><h2>寄存器表</h2><p>cfg 0~36 可写 · sts 0~63 只读 · 名称与逐位说明取自 <code>TLU_WR寄存器映射.md</code> · 点位格可直接翻转并写入</p></div>
+  <div class="card">
+    <div class="h">
+      <span class="pills" style="margin:0">
+        <span class="pill on" id="fAll">全部</span><span class="pill" id="fCfg">仅 cfg</span><span class="pill" id="fSts">仅 sts</span>
+      </span>
+      <input class="txt" id="regQ" placeholder="搜索名称 / 序号 / 位说明…" style="max-width:240px;margin-left:auto">
+      <button class="sm" id="bRegDoc">展开说明</button>
+      <button class="sm" id="bRegRefresh">刷新</button>
+    </div>
+    <div class="b" style="padding:0;max-height:calc(100vh - 250px);overflow:auto">
+      <table><thead><tr><th style="width:56px">索引</th><th style="width:210px">名称</th>
+        <th style="width:96px">十六进制</th><th style="width:104px">十进制</th><th>位图 (31…0)</th></tr></thead>
+        <tbody id="regBody"></tbody></table>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="v-presets">
+  <div class="page-h"><h2>预设方案</h2><p>存在板子 /opt/tlu-web/presets/，任何浏览器都能用</p></div>
+  <div class="grid2b">
+    <div class="card"><div class="h">已保存<span class="tagm" id="pCount">0</span></div>
+      <div class="b"><div class="list" id="presetList"><div class="empty">还没有预设</div></div>
+        <div class="acts">
+          <input class="txt" id="pName" placeholder="预设名，如 默认采集 / 高计数率" style="max-width:260px">
+          <button class="pri" id="bPresetSave">保存当前配置</button>
+          <button class="sm" id="bPresetDl">导出为 JSON</button>
+          <button class="sm" id="bPresetUp">导入 JSON…</button>
+          <input type="file" id="pFile" accept=".json,application/json" style="display:none">
+        </div>
+        <div class="note info">预设只存 cfg(0~36)，不含 sts。应用时只写和当前值不同的寄存器；12/26 这类“写同值无效”的会自动 toggle。</div>
+      </div></div>
+    <div class="card"><div class="h">配置差异<span class="tagm">预设 vs 当前</span></div>
+      <div class="b"><div id="diffBox" class="list"><div class="empty">选择一个预设点“对比”</div></div></div></div>
+  </div>
+</section>
+
+<section class="view" id="v-log">
+  <div class="page-h"><h2>操作日志</h2><p>写入、初始化、错误都在这里</p></div>
+  <div class="card">
+    <div class="h"><span class="pills" style="margin:0">
+      <span class="pill on" data-lf="all">全部</span><span class="pill" data-lf="ok">成功</span>
+      <span class="pill" data-lf="err">失败</span><span class="pill" data-lf="act">操作</span></span>
+      <span class="tagm" id="logCount">0</span>
+      <button class="sm" id="bLogClear" style="margin-left:auto">清空</button>
+      <button class="sm" id="bLogDl">导出</button>
+    </div>
+    <div class="b" style="padding:0"><div class="log" id="logFull"><div class="empty">还没有操作</div></div></div>
+  </div>
+</section>
+
+<section class="view" id="v-wr">
+  <div class="page-h"><h2>WR 白兔同步</h2><p>White Rabbit 核 · 0x80080000 寄存器窗（步长 16）· 0x42C00000 AXI-UARTLite 壳 · 地址律 PS = 基址 + 字号×16</p></div>
+
+  <div class="kpis">
+    <div class="kpi"><div class="lab"><span class="i">◷</span>伺服状态</div>
+      <div class="val" id="w-servo">—</div><div class="foot" id="w-servo-f"></div></div>
+    <div class="kpi"><div class="lab"><span class="i">⇄</span>链路 / 锁定</div>
+      <div class="val" id="w-link">—</div><div class="foot" id="w-link-f"></div></div>
+    <div class="kpi"><div class="lab"><span class="i">⏱</span>PTP 状态</div>
+      <div class="val" id="w-ptp">—</div><div class="foot" id="w-ptp-f"></div></div>
+    <div class="kpi"><div class="lab"><span class="i">℃</span>板温</div>
+      <div class="val" id="w-temp">—</div><div class="foot" id="w-temp-f"></div></div>
+    <div class="kpi"><div class="lab"><span class="i">⧖</span>TAI 秒</div>
+      <div class="val" id="w-tai" style="font-size:16px">—</div><div class="foot" id="w-tai-f"></div></div>
+    <div class="kpi"><div class="lab"><span class="i">↔</span>主从延迟</div>
+      <div class="val" id="w-delay" style="font-size:17px">—<small>ps</small></div><div class="foot" id="w-delay-f"></div></div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <div class="h">WRPC 诊断寄存器 <span class="tagm" id="w-tag">0x80082000</span>
+        <button class="sm" id="bWrSnap" style="margin-left:auto">冻结快照</button>
+        <button class="sm" id="bWrRead">刷新</button></div>
+      <div class="b" style="padding:0;max-height:430px;overflow:auto">
+        <table><thead><tr><th style="width:148px">寄存器</th><th style="width:118px">值</th><th>含义</th></tr></thead>
+        <tbody id="wDiagBody"><tr><td colspan="3" class="empty">正在读取…</td></tr></tbody></table>
+      </div>
+    </div>
+    <div class="card">
+      <div class="h">板卡信息 <span class="tagm" id="w-board">Syscon</span></div>
+      <div class="b"><div id="wBoardBox" class="list"><div class="empty">—</div></div>
+        <div class="note info">HWFR / HWIFR / SDBFS 由 Syscon 只读给出；TCR 的 bit31 是 PPS 使能，TDIV 决定 1.25 ms 脉宽。</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:12px">
+    <div class="h">WR 壳命令 · AXI-UARTLite 9600 8N1
+      <span class="tagm" id="wUart">—</span></div>
+    <div class="b">
+      <div class="pills" id="wCmdPills">
+        <span class="pill" data-c="ver">ver</span>
+        <span class="pill" data-c="stat">stat</span>
+        <span class="pill" data-c="stat on">stat on · 每秒</span>
+        <span class="pill" data-c="stat off">stat off</span>
+        <span class="pill" data-c="sdb">sdb</span>
+        <span class="pill" data-c="gui">gui</span>
+        <span class="pill" data-c="ptp stop">ptp stop</span>
+        <span class="pill" data-c="ptp start">ptp start</span>
+        <span class="pill" data-c="mode slave">mode slave</span>
+      </div>
+      <div class="acts">
+        <input class="txt" id="wCmdIn" placeholder="输入壳命令，如 stat on / gui / ver（↑↓ 翻历史）" style="max-width:380px" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+        <button class="pri" id="bWrCmd">发送</button>
+        <button class="sm" id="bWrEsc" title="退出 gui 全屏监视并停止 stat on 每秒打印">Esc / 停流</button>
+        <button class="sm" id="bWrCfg">刷新配置</button>
+        <button class="sm" id="bWrClr">清屏</button>
+        <button class="sm" id="bWrBcr">重设波特率 9600</button>
+        <span class="tagm" id="wTermTag" style="margin-left:auto">终端</span>
+      </div>
+      <pre class="log" id="wCmdOut" style="margin-top:10px;max-height:300px;white-space:pre-wrap;padding:8px 12px">（还没有输出，试试 stat on）</pre>
+      <div class="note">WR 侧 <code>uart_async_rx</code> 没有 FIFO：字符间隔至少 10 ms，波特率固定 9600 8N1，命令以 CR 结尾（不是 CRLF）。发送前会自动先补一条 <code>stat off</code> 关掉刷屏。<b>不要盲发 ESC</b>；<code>mode slave</code> 会停掉 PTP，必须紧跟 <code>ptp start</code>，且已锁定时重发会把伺服打回 Uninitialized（约 10 秒才恢复）。<br>
+        <code>stat on</code> / <code>gui</code> 会进入每秒刷新的全屏监视，输出会一直流到下面的终端；
+        退出请按 <b>Esc</b>（必须单独发 ESC、不带回车，页面已处理）。</div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:12px">
+    <div class="h">寄存器浏览器
+      <span class="pills" id="wBlocks" style="margin-left:8px"></span>
+      <button class="sm" id="bWrBlocks" style="margin-left:auto">刷新</button></div>
+    <div class="b" style="padding:0;max-height:440px;overflow:auto">
+      <table><thead><tr><th style="width:42px">#</th><th style="width:148px">名称</th>
+        <th style="width:100px">地址</th><th style="width:94px">值</th><th>位图 (31…0)</th>
+        <th style="width:196px">说明</th><th style="width:78px">写</th></tr></thead>
+      <tbody id="wRegBody"><tr><td colspan="7" class="empty">选择上方子块</td></tr></tbody></table>
+    </div>
+    <div class="b" style="padding:8px 12px 10px"><div class="note" id="wb-hint" style="margin:0">同一子块内地址位未完全解码的寄存器会读回相邻字的镜像（如 Mini-NIC 的 word1/3、1-Wire 的 word2/3），这是 WB 从设备解码宽度决定的，不是读错；手册标记“保留”的字也会返回无意义值。</div></div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <span id="fConn">● 未连接</span>
+  <span id="fRate">—</span>
+  <span id="fRtt">RTT —</span>
+  <span id="fLast">—</span>
+  <span class="sp"></span>
+  <span>TLU Web Console</span>
+  <span class="kbdk">1-9、0</span> 切页
+  <span class="kbdk">R</span> 读取
+  <span class="kbdk">P</span> 暂停
+</footer>
+</div>
+<div class="toasts" id="toasts"></div>
+
+<script>
+'use strict';
+const $ = (s, r) => (r || document).querySelector(s);
+const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+const API = 'api/';
+
+const S = {
+  meta: null, st: null, paused: false, last: 0, rtt: 0, samples: 0,
+  edge: [0,0,0,0,0,0,0,0],
+  logs: [], logFilter: 'all', regFilter: 'all', regQ: '', regDocOpen: false,
+  regDocSet: new Set(),
+  hist: { fifo: [], post: [], pre: [], thr: [], rate: [], inrate: [] },
+  prev: null
+};
+
+const H8 = v => '0x' + (v >>> 0).toString(16).toUpperCase().padStart(8, '0');
+const H4 = v => '0x' + (v >>> 0).toString(16).toUpperCase().padStart(4, '0');
+const bit = (v, n) => (v >>> n) & 1;
+const nf = n => (n == null ? '—' : n.toLocaleString('en-US'));
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c])); }
+function nowStr() { return new Date().toTimeString().slice(0, 8); }
+
+function toast(msg, cls) {
+  const d = document.createElement('div');
+  d.className = 'toast ' + (cls || '');
+  d.textContent = msg;
+  $('#toasts').appendChild(d);
+  setTimeout(() => { d.style.opacity = '0'; d.style.transform = 'translateX(12px)'; d.style.transition = '.3s'; }, 2600);
+  setTimeout(() => d.remove(), 3000);
+}
+function log(msg, cls) {
+  S.logs.unshift({ t: nowStr(), msg: msg, cls: cls || '' });
+  if (S.logs.length > 400) S.logs.pop();
+  renderLog(); renderDashLog();
+}
+
+async function api(path, opt) {
+  const t0 = performance.now();
+  const r = await fetch(API + path, opt);
+  S.rtt = Math.round(performance.now() - t0);
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+async function post(writes, toggle, quiet) {
+  try {
+    const j = await api('cfg', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ writes: writes || [], toggle: toggle || [] })
+    });
+    (j.items || []).forEach(it => {
+      const nm = it.name || ('cfg(' + it.i + ')');
+      if (it.error) { log(nm + ' 失败：' + it.error, 'err'); return; }
+      if (it.toggled_from !== undefined) log(nm + ' 取反 ' + H8(it.toggled_from) + ' → ' + H8(it.v), 'ok');
+      else if (it.ok) log(nm + ' ← ' + H8(it.v), 'ok');
+      else log(nm + ' 写 ' + H8(it.v) + ' 回读 ' + H8(it.rb) + '（跨时钟域延迟？）', 'err');
+    });
+    if (j.status) applyStatus(j.status);
+    if (!quiet) toast('写入完成（' + (j.items || []).length + ' 项）', 'ok');
+    return j;
+  } catch (e) {
+    log('请求失败：' + e.message, 'err'); toast('写入失败：' + e.message, 'err');
+    return null;
+  }
+}
+
+// 按位读-改-写：只动目标位，其余位保持（cfg(17) 的 bit0/bit1 各自独立，
+// 整字写入会把另一位一起清掉 —— 这是 2026-11-11 修的 bug）
+async function setBit(idx, bitNo, on, quiet) {
+  const cfg = (S.st && S.st.cfg) || [];
+  const cur = (cfg[idx] >>> 0);
+  const mask = 1 << bitNo;
+  const v = on ? (cur | mask) : (cur & ~mask);
+  if ((v >>> 0) === cur && S.st) { if (!quiet) toast('已是该状态', 'ok'); return null; }
+  return post([{ i: idx, v: v >>> 0 }], [], quiet);
+}
+async function setVetoBit(bitNo, on) {
+  return setBit(17, bitNo, on, false);
+}
+
+function fitCanvas(cv) {
+  const dpr = window.devicePixelRatio || 1;
+  const w = cv.clientWidth || 300, h = cv.clientHeight || 150;
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  }
+  const g = cv.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { g: g, w: w, h: h };
+}
+function css(v) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+
+function drawChart(cv, series, opt) {
+  if (!cv || !cv.clientWidth) return;
+  const c = fitCanvas(cv), g = c.g, w = c.w, h = c.h;
+  const o = opt || {};
+  g.clearRect(0, 0, w, h);
+  const padL = 38, padR = 8, padT = 8, padB = 14;
+  const iw = Math.max(10, w - padL - padR), ih = Math.max(10, h - padT - padB);
+  const n = Math.max(2, series[0] ? series[0].vals.length : 2);
+  let max = o.yMax || 0;
+  series.forEach(s => s.vals.forEach(v => { if (v > max) max = v; }));
+  if (o.yPad && max > 0) max *= 1.15;
+  if (max <= 0) max = 1;
+  g.strokeStyle = css('--line'); g.lineWidth = 1; g.font = '10px ' + css('--mono'); g.fillStyle = css('--dim');
+  for (let k = 0; k <= 3; k++) {
+    const y = padT + ih * k / 3;
+    g.beginPath(); g.moveTo(padL, y); g.lineTo(padL + iw, y); g.stroke();
+    const val = max * (1 - k / 3);
+    g.fillText(o.fmt ? o.fmt(val) : Math.round(val), 2, y + 3);
+  }
+  if (o.mark != null && o.mark <= max) {
+    const y = padT + ih * (1 - o.mark / max);
+    g.save(); g.setLineDash([4, 4]); g.strokeStyle = css('--warn');
+    g.beginPath(); g.moveTo(padL, y); g.lineTo(padL + iw, y); g.stroke(); g.restore();
+  }
+  series.forEach(s => {
+    const vals = s.vals;
+    if (!vals.length) return;
+    const step = iw / Math.max(1, n - 1);
+    const x0 = padL + step * (n - vals.length);
+    g.beginPath();
+    vals.forEach((v, i) => {
+      const x = x0 + step * i;
+      const y = padT + ih * (1 - Math.min(1, v / max));
+      i ? g.lineTo(x, y) : g.moveTo(x, y);
+    });
+    g.strokeStyle = s.color; g.lineWidth = 1.8; g.lineJoin = 'round'; g.stroke();
+    if (s.fill) {
+      g.lineTo(x0 + step * (vals.length - 1), padT + ih); g.lineTo(x0, padT + ih);
+      g.closePath(); g.fillStyle = s.fill; g.fill();
+    }
+  });
+}
+function sparkline(cv, vals, color) {
+  if (!cv) return;
+  const c = fitCanvas(cv), g = c.g, w = c.w, h = c.h;
+  g.clearRect(0, 0, w, h);
+  if (vals.length < 2) return;
+  let max = Math.max.apply(null, vals); if (max <= 0) max = 1;
+  g.beginPath();
+  vals.forEach((v, i) => {
+    const x = w * i / (vals.length - 1), y = h - 2 - (h - 5) * (v / max);
+    i ? g.lineTo(x, y) : g.moveTo(x, y);
+  });
+  g.strokeStyle = color; g.lineWidth = 1.4; g.stroke();
+}
+
+function pill(text, cls) { return '<span class="pill ' + (cls || '') + '">' + text + '</span>'; }
+function chip(text, cls) { return '<span class="chip ' + (cls || '') + '">' + text + '</span>'; }
+
+function applyStatus(s) {
+  S.st = s; S.samples++; S.last = Date.now();
+  $('#dot').className = 'dot on';
+  $('#fConn').textContent = '● 已连接';
+  $('#fRate').textContent = (s.sim ? '模拟' : '硬件') + ' · 采样 ' + S.samples;
+  $('#fRtt').textContent = 'RTT ' + S.rtt + ' ms';
+  $('#fLast').textContent = '更新 ' + new Date().toTimeString().slice(0, 8);
+
+  const clk = s.clk, locked = !!(clk & 1);
+  // 本地时基：新固件的 sts(54) bit30，老 bitstream 该位恒 0，所以再与时钟源兜底或一次
+  const lbase = bit(s.tstat, 30) || !bit(clk, 2);
+  $('#hdrChips').innerHTML =
+    chip('<b>' + (s.sim ? 'SIM' : 'HW') + '</b>') +
+    chip(locked ? 'PLL 锁定' : 'PLL 未锁', locked ? 'ok' : 'err') +
+    chip('CLK <b>' + (bit(clk, 2) ? 'WR' : '晶振') + '</b>') +
+    chip((lbase ? '本地 <b>' : 'TAI <b>') + nf(s.sec) + '</b>s') +
+    chip('运行 <b>' + s.uptime + '</b>s') +
+    (s.veto_int ? chip('触发流已关', 'warn') : chip('触发流开', 'ok'));
+
+  $('#k-clk').textContent = bit(clk, 2) ? 'WR 62.5M' : '晶振 62.5M';
+  $('#k-clk-f').innerHTML = pill('STS ' + H4(clk)) + pill('locked', locked ? 'ok' : 'warn') +
+    pill('wr_locked', bit(clk, 3) ? 'ok' : 'warn');
+  clkSegSync(s);
+
+  const lv = s.fifo_level, pct = Math.min(100, lv / 8191 * 100);
+  $('#k-fifo').innerHTML = lv + '<small>/ 8191</small>';
+  const fb = $('#k-fifo-bar'); fb.style.width = pct + '%'; fb.className = pct > 80 ? 'hot' : '';
+  $('#k-fifo-f').innerHTML = pill('empty', (s.fifo_csr & 1) ? 'ok' : '') + pill('alm_full', (s.fifo_csr & 4) ? 'warn' : '') +
+    pill('FULL', (s.fifo_csr & 8) ? 'warn' : '') + pill('prog_full', (s.fifo_csr & 16) ? 'warn' : '');
+
+  const thrSum = s.thr.reduce((a, b) => a + b, 0);
+  const rate = S.prev ? Math.max(0, s.post - S.prev.post) : 0;
+  const inrate = S.prev ? Math.max(0, thrSum - S.prev.thrSum) : 0;
+  $('#k-post').innerHTML = nf(s.post) + '<small>' + (rate ? '+' + rate + '/s' : 'post') + '</small>';
+  const killN = Math.max(0, s.pre - s.post);
+  $('#k-post-f').innerHTML = pill('pre ' + nf(s.pre)) +
+    pill(killN ? '否决 ' + nf(killN) : '无否决', killN ? 'warn' : 'ok') +
+    pill('veto ' + s.veto_int + '/' + s.veto_ext, (s.veto_int || s.veto_ext) ? 'warn' : 'ok');
+
+  const thrMax = s.thr.length ? Math.max.apply(null, s.thr) : 0;
+  const thrRates = S.prevThr ? s.thr.map((v, i) => Math.max(0, v - (S.prevThr[i] || 0))) : s.thr.map(() => 0);
+  $('#k-thr').textContent = nf(thrSum);
+  $('#k-thr-f').innerHTML = pill('8 路合计') + pill('最高 ch' + s.thr.indexOf(thrMax)) +
+    pill('速率 ' + (inrate ? '+' + nf(inrate) + '/s' : '—'));
+
+  // sts(54) bit30 = 本地时基（lbase 在上面算好了）：晶振时钟、或白兔失锁超过约 1.125 s 时为 1，
+  // 此时秒数从复位/回卷起算，不是 UTC；sts(55) 在本地模式下锁存固定 40 000 000，不能当实测看。
+  $('#k-sec').innerHTML = nf(s.sec) + '<small>' + (lbase ? '本地 s' : 'TAI s') + '</small>';
+  $('#k-sec-f').innerHTML = (lbase
+      ? pill('本地时基（非 UTC）', 'warn')
+      : pill('WR 时基', 'ok') + pill('PPS ' + nf(s.pps), s.pps === 40000000 ? 'ok' : 'warn')
+        + pill('对齐 ' + s.aligned, s.aligned >= 3 ? 'ok' : 'warn')) +
+    pill('valid', bit(s.tstat, 26) ? 'ok' : '') + pill('no_pps_loss', bit(s.tstat, 29) ? 'warn' : 'ok');
+
+  $('#k-rec').textContent = H4(s.rec);
+  $('#k-rec-f').innerHTML = pill('trigger', bit(s.rec,0) ? 'ok':'') + pill('shutter', bit(s.rec,1) ? 'ok':'') +
+    pill('spill', bit(s.rec,2) ? 'ok':'') + pill('edge0', bit(s.rec,3) ? 'ok':'');
+
+  const H = S.hist;
+  H.fifo.push(lv); H.post.push(s.post); H.pre.push(s.pre); H.thr.push(thrSum);
+  H.rate.push(rate); H.inrate.push(inrate);
+  Object.keys(H).forEach(k => { if (H[k].length > 300) H[k].shift(); });
+  S.prev = { post: s.post, thrSum: thrSum };
+  S.prevThr = s.thr.slice();
+
+  renderVeto(s);
+  renderTrigReg(s);            // 触发沿回显：任何视图都要跟状态刷新
+  if ($('#v-dash').classList.contains('on')) {
+    drawChart($('#c-fifo'), [{ vals: H.fifo, color: css('--acc'), fill: 'rgba(76,141,255,.12)' }],
+      { mark: 8191 * 0.8, yMax: 8191 });
+    drawChart($('#c-rate'), [{ vals: H.rate, color: css('--ok') }, { vals: H.inrate, color: css('--info') }],
+      { yPad: true });
+    sparkline($('#k-fifo-spark'), H.fifo.slice(-40), css('--acc'));
+    sparkline($('#k-post-spark'), H.post.slice(-40), css('--ok'));
+    renderC8(s, thrRates, inrate);
+    renderTrig(s, rate);
+  }
+  if ($('#v-regs').classList.contains('on')) renderRegs();
+  if ($('#v-dir').classList.contains('on')) renderDirState();
+  if (s.cfg && $('#dut-mask')) $('#dut-mask').textContent = 'mask ' + H4(s.cfg[0] >>> 0);
+}
+
+/* ---------- 仪表盘：8 路计数 / 触发统计 / 时钟源 ---------- */
+/* cfg(14)：bit0 = ISERDES 复位电平，bit1 = 输入触发计数器复位电平，bit2 无实际作用。
+   电平位必须脉冲式用，否则 ISERDES 一直被按在复位里、计数器一直清零。 */
+function stsWord(i) { return ((S.st && S.st.sts && S.st.sts[i]) | 0) >>> 0; }
+
+async function pulseCfg14(mask) {
+  const cur = ((S.st && S.st.cfg && (S.st.cfg[14] | 0)) || 0) >>> 0;
+  const base = (cur & ~3) >>> 0;              /* 保留 bit2 等其它位 */
+  await post([{ i: 14, v: (base | mask) >>> 0 }], [], true);
+  await new Promise(r => setTimeout(r, 25));
+  await post([{ i: 14, v: base }], [], true);
+  await new Promise(r => setTimeout(r, 320));
+  const s = await api('status');
+  applyStatus(s);
+  return s;
+}
+
+async function serdesResetBtn(btn) {
+  btn.disabled = true;
+  log('ISERDES 复位：cfg(14) bit0 → 1 → 0');
+  try {
+    const s = await pulseCfg14(1);
+    const st = ((s.sts && s.sts[19]) | 0) >>> 0;
+    if (bit(st, 0)) {
+      toast('ISERDES 仍处于复位：sts(19) bit0 未释放', 'err');
+      log('sts(19)=0x' + H8(st).slice(2) + ' bit0 仍为 1，请检查 cfg(14)', 'err');
+    } else {
+      toast('ISERDES 已复位', 'ok');
+      log('sts(19)=0x' + H8(st).slice(2) + ' · 复位位已释放，解串器重新训练中');
+    }
+  } catch (e) {
+    toast('ISERDES 复位失败：' + e.message, 'err');
+    log('ISERDES 复位失败：' + e.message, 'err');
+  }
+  btn.disabled = false;
+}
+
+async function cntResetBtn(btn) {
+  btn.disabled = true;
+  const before = (S.st && S.st.thr) ? S.st.thr.slice() : [];
+  if (before.length) {
+    const keep = before.filter(v => v > 0).length;
+    log('输入触发计数器复位：cfg(14) bit1 脉冲，清 ch0…ch7（当前 ' + keep + ' 路有计数）');
+  }
+  try {
+    const s = await pulseCfg14(2);
+    toast('ch0…ch7 计数已清零', 'ok');
+    log('清零前合计 ' + nf(before.reduce((a, b) => a + b, 0)) +
+        ' → 现在合计 ' + nf(s.thr.reduce((a, b) => a + b, 0)));
+  } catch (e) {
+    toast('计数器复位失败：' + e.message, 'err');
+    log('计数器复位失败：' + e.message, 'err');
+  }
+  btn.disabled = false;
+}
+
+function renderC8(s, rates, inrate) {
+  const box = $('#c8');
+  if (!box) return;
+  const max = Math.max(1, Math.max.apply(null, s.thr));
+  const sum = s.thr.reduce((a, b) => a + b, 0);
+  box.innerHTML = s.thr.map((v, i) => {
+    const r = rates[i] || 0;
+    const w = v ? Math.max(2, Math.round(v / max * 100)) : 0;
+    return '<div class="c8c"><div class="c8h"><b>ch' + i + '</b><span>' + (r ? '+' + nf(r) + '/s' : '—') + '</span></div>' +
+      '<div class="c8v">' + nf(v) + '</div>' +
+      '<div class="c8b"><i style="width:' + w + '%"></i></div></div>';
+  }).join('');
+  const tag = $('#c8-tag');
+  if (tag) tag.textContent = '合计 ' + nf(sum) + (inrate ? ' · +' + nf(inrate) + '/s' : '') + ' · sts(20..27)';
+  const el = $('#serdesSt');
+  if (el) {
+    const st19 = stsWord(19);
+    let busy = 0;
+    for (let k = 0; k < 8; k++) if (((st19 >> (4 + 2 * k)) & 0x3) !== 0) busy++;
+    const parts = [];
+    parts.push(bit(st19, 0) ? 'ISERDES 复位中' : 'ISERDES 就绪');
+    if (bit(st19, 1)) parts.push('计数复位中');
+    parts.push(busy ? ('IDELAY busy ' + busy + '/8') : 'IDELAY 就绪');
+    el.textContent = parts.join(' · ');
+    el.style.color = (bit(st19, 0) || bit(st19, 1) || busy) ? 'var(--warn)' : 'var(--dim)';
+  }
+}
+
+function renderTrigReg(s) {
+  const el = $('#trig-reg'); if (!el) return;
+  const cfg = (s && s.cfg) || [];
+  const v15 = cfg[15] | 0, fall = [];
+  for (let i = 0; i < 8; i++) if ((v15 >> i) & 1) fall.push('ch' + i);
+  el.textContent = 'cfg15 ' + H4(v15) + (fall.length ? '（下降沿：' + fall.join(' ') + '）' : '（全部上升沿）') +
+    ' · cfg16 ' + H4(cfg[16] | 0) + ' · cfg17 ' + H4(cfg[17] | 0);
+  const bits = [];
+  for (let i = 0; i < 8; i++) bits.push((v15 >> i) & 1);
+  if (bits.some((b, i) => (S.edge[i] ? 1 : 0) !== b)) { S.edge = bits; if (typeof renderEdge === 'function') renderEdge(); }
+}
+function renderTrig(s, rate) {
+  renderTrigReg(s);
+  const box = $('#trigBox');
+  if (!box) return;
+  const kill = Math.max(0, s.pre - s.post);
+  const pct = s.pre > 0 ? (kill / s.pre * 100).toFixed(1) + '%' : '—';
+  const row = (l, v, sub) => '<div class="trow"><span class="tl">' + l + '</span><span class="tv">' + v +
+    (sub ? ' <small style="color:var(--dim);font-size:10.5px">' + sub + '</small>' : '') + '</span></div>';
+  const cell = (l, v, sub) => '<div class="tc"><div class="tl">' + l + '</div>' +
+    '<div class="tv">' + v + '</div><div class="ts">' + sub + '</div></div>';
+  box.innerHTML =
+    cell('post 否决后（真正记录）', nf(s.post), rate ? '+' + nf(rate) + '/s' : '待触发') +
+    cell('pre 否决前', nf(s.pre), s.pre ? 'KILL ' + nf(kill) : '—') +
+    cell('被否决掉', nf(kill), pct) +
+    cell('内部触发间隔', s.itv ? nf(s.itv) : '关闭', s.itv ? '× 6.25 ns' : 'cfg(16) < 5');
+  const vb = $('#trigVeto');
+  if (vb) vb.innerHTML = ' ' + pill('内部 veto ' + s.veto_int, s.veto_int ? 'warn' : 'ok') + ' ' +
+    pill('外部 veto ' + s.veto_ext, s.veto_ext ? 'warn' : 'ok');
+}
+
+function clkSegSync(s) {
+  const seg = $('#clkSeg');
+  if (!seg) return;
+  const eff = bit(s.clk, 2), want = bit((s.cfg || [])[31] | 0, 2);
+  $$('#clkSeg button').forEach(b => {
+    const on = (+b.dataset.src) === eff;
+    if (on) b.classList.add('on'); else b.classList.remove('on');
+  });
+  seg.style.opacity = want !== eff ? '.7' : '1';
+}
+
+async function clkSwitch(src) {
+  const s = S.st;
+  if (!s) return;
+  const eff = bit(s.clk, 2);
+  const cur = ((s.cfg || [])[31] | 0) >>> 0;
+  if (src === eff) { toast('时钟源已经是「' + (src ? 'WR 白兔' : '板载晶振') + '」'); return; }
+  if (src === 1 && !bit(s.clk, 3)) { toast('WR 未锁定（wr_locked = 0），现在写 1 也切不过去', 'err'); return; }
+  const v = ((cur & ~4) | (src ? 4 : 0)) >>> 0;
+  toast('切换时钟源 → ' + (src ? 'WR 白兔' : '板载晶振') + '；生效瞬间会自动软复位 PL，计数与 FIFO 清零', 'warn');
+  log('时钟源 → ' + (src ? 'WR' : '晶振') + '（cfg(31) = ' + H8(v) + '）', 'act');
+  const j = await post([{ i: 31, v: v }], [], true);
+  if (j) toast('已写入，等待 PL 重锁后重读状态', 'ok');
+  setTimeout(() => { if (S.st) clkSegSync(S.st); }, 1200);
+}
+
+function syncForms(s) {
+  const cfg = s.cfg || [];
+  const dm = cfg[0] | 0, ib = cfg[1] | 0, mode = cfg[3] | 0, mod = cfg[4] | 0;
+  for (let i = 0; i < 8; i++) {
+    setSw('de' + i, !!(dm & (1 << i)));
+    setSw('db' + i, !!(ib & (1 << i)));
+    segSet('dm' + i, (mode & (1 << (2 * i))) ? 'aida' : 'eudet');
+    segSet('do' + i, (mode & (1 << (2 * i + 1))) ? 't0' : 'trig');
+    setSw('dv' + i, !!(mod & (1 << (2 * i))));
+    syncDutRow(i);
+  }
+  $('#dut-mask').textContent = 'mask ' + H4(dm);
+  $('#pItv').value = cfg[16] >= 5 ? ((cfg[16] - 2) / 160).toFixed(3) : 0;
+  $('#pItvR').value = Math.min(200, parseFloat($('#pItv').value) || 0);
+  $('#pWid').value = (((cfg[29] & 31) + 1) * 6.25).toFixed(2);
+  $('#pDly').value = (((cfg[27] & 31) + 1) * 6.25).toFixed(2);
+  for (let i = 0; i < 8; i++) S.edge[i] = bit(cfg[15], i);
+  renderEdge();
+  pillSet('shEn', !!(cfg[5] & 1)); pillSet('shCyc', !!(cfg[5] & 2)); pillSet('shRun', !!(cfg[11] & 1));
+  var sp = cfg[7] || 0, s1 = cfg[8] || 0, s2 = cfg[9] || 0, s3 = cfg[10] || 0;
+  if (!sp && !s1 && !s2 && !s3) { sp = 40000; s1 = 4000; s2 = 8000; s3 = 16000; }
+  $('#shSel').value = String(cfg[6] & 7);
+  $('#shPer').value = (sp / 40).toFixed(1);
+  $('#shT1').value = (s1 / 40).toFixed(1);
+  $('#shT2').value = (s2 / 40).toFixed(1);
+  $('#shT3').value = (s3 / 40).toFixed(1);
+  drawShutter();
+  renderAoLuts([18,19,20,21,22,23,24,25].map(i => cfg[i] | 0));
+  renderTrigReg(s);
+}
+
+function renderVeto(s) {
+  const e = $('#vetoChips'); if (!e) return;
+  const w = ((s.cfg && s.cfg[17]) >>> 0);
+  const ignFull = !!(w & 0x2);
+  e.innerHTML = pill('流 ' + (s.veto_int ? '已关' : '已开'), s.veto_int ? 'warn' : 'ok') +
+    pill('buffer 满：' + (ignFull ? '忽略' : '否决'), ignFull ? 'ok' : 'warn') +
+    pill('外部 veto ' + (s.veto_ext ? '有效' : '无'), s.veto_ext ? 'warn' : 'ok') +
+    pill('cfg(17) ' + H8(w), '');
+}
+
+function buildDut() {
+  $('#dutBody').innerHTML = Array.from({ length: 8 }, (_, i) =>
+    '<tr><td><b>HDMI' + (i + 1) + '</b> <span style="color:var(--dim);font-size:10.5px">bit' + i + '</span></td>' +
+    '<td class="c"><span class="sw" id="de' + i + '"></span></td>' +
+    '<td><div class="seg" id="dm' + i + '"><button data-v="aida" class="on">AIDA</button><button data-v="eudet">EUDET</button></div></td>' +
+    '<td><div class="seg" id="do' + i + '"><button data-v="trig" class="on">触发号</button><button data-v="t0">T0</button></div></td>' +
+    '<td class="c"><span class="sw" id="db' + i + '"></span></td>' +
+    '<td class="c"><span class="sw" id="dv' + i + '"></span></td>' +
+    '<td class="c"><button class="sm" data-row="' + i + '">写入</button></td></tr>').join('');
+  for (let i = 0; i < 8; i++) {
+    (function (i) {
+      $$('#dm' + i + ' button').forEach(b => b.onclick = () => { segSet('dm' + i, b.dataset.v); syncDutRow(i); });
+      $$('#do' + i + ' button').forEach(b => b.onclick = () => segSet('do' + i, b.dataset.v));
+    })(i);
+  }
+  $$('#dutBody .sw').forEach(el => el.onclick = () => el.classList.toggle('on'));
+  $$('#dutBody button[data-row]').forEach(b => b.onclick = () => applyDutRow(+b.dataset.row));
+}
+function syncDutRow(i) {
+  const aida = segGet('dm' + i) === 'aida';
+  $$('#do' + i + ' button').forEach(b => b.disabled = !aida);
+  const dv = $('#dv' + i); if (dv) dv.style.opacity = aida ? .35 : 1;
+}
+function dutWords() {
+  let dm = 0, ib = 0, mode = 0, mod = 0;
+  for (let i = 0; i < 8; i++) {
+    if (swOn('de' + i)) dm |= 1 << i;
+    if (swOn('db' + i)) ib |= 1 << i;
+    if (segGet('dm' + i) === 'aida') {
+      mode |= 1 << (2 * i);
+      if (segGet('do' + i) === 't0') mode |= 1 << (2 * i + 1);
+    }
+    if (swOn('dv' + i)) mod |= 1 << (2 * i);
+  }
+  return [{ i: 0, v: dm >>> 0 }, { i: 1, v: ib >>> 0 }, { i: 3, v: mode >>> 0 }, { i: 4, v: mod >>> 0 }];
+}
+function applyDutRow(i) {
+  const c0 = S.st ? S.st.cfg[0] : 0, c1 = S.st ? S.st.cfg[1] : 0, c3 = S.st ? S.st.cfg[3] : 0, c4 = S.st ? S.st.cfg[4] : 0;
+  const dm = ((c0 & ~(1 << i)) | (swOn('de' + i) ? (1 << i) : 0)) >>> 0;
+  const ib = ((c1 & ~(1 << i)) | (swOn('db' + i) ? (1 << i) : 0)) >>> 0;
+  let mode = (c3 & ~(3 << (2 * i))) >>> 0;
+  if (segGet('dm' + i) === 'aida') {
+    mode = (mode | (1 << (2 * i))) >>> 0;
+    if (segGet('do' + i) === 't0') mode = (mode | (1 << (2 * i + 1))) >>> 0;
+  }
+  const mod = ((c4 & ~(1 << (2 * i))) | (swOn('dv' + i) ? (1 << (2 * i)) : 0)) >>> 0;
+  post([{ i: 0, v: dm }, { i: 1, v: ib }, { i: 3, v: mode }, { i: 4, v: mod }], [], true)
+    .then(() => toast('HDMI' + (i + 1) + ' 已写入', 'ok'));
+}
+function applyDut() { post(dutWords()); }
+
+/* 触发 LUT 由「触发条件」卡生成，见下方 八通道 AND/OR 区块 */
+
+function pack5(v) {
+  v = Math.max(0, Math.min(31, v | 0));
+  let w = 0n;
+  for (let i = 0; i < 8; i++) w |= BigInt(v) << BigInt(5 * i);
+  return [Number(w & 0xFFFFFFFFn), Number((w >> 32n) & 0xFFn)];
+}
+function applyParam() {
+  const us = parseFloat($('#pItv').value) || 0;
+  const itv = us <= 0 ? 0 : Math.max(5, Math.round(us * 160) + 2);
+  const widNs = parseFloat($('#pWid').value) || 0;
+  const dlyNs = parseFloat($('#pDly').value) || 0;
+  const wv = widNs <= 0 ? 0 : Math.max(0, Math.min(31, Math.round(widNs / 6.25) - 1));
+  const dv = dlyNs <= 0 ? 0 : Math.max(0, Math.min(31, Math.round(dlyNs / 6.25) - 1));
+  const w = pack5(wv), d = pack5(dv);
+  let inv = 0;
+  S.edge.forEach((v, i) => { if (v) inv |= 1 << i; });
+  post([{ i: 16, v: itv }, { i: 15, v: inv >>> 0 }, { i: 27, v: d[0] }, { i: 28, v: d[1] },
+        { i: 29, v: w[0] }, { i: 30, v: w[1] }]);
+}
+function edgeBits() {
+  let inv = 0;
+  S.edge.forEach((v, i) => { if (v) inv |= 1 << i; });
+  return inv >>> 0;
+}
+function edgeWrite() {
+  post([{ i: 15, v: edgeBits() }], [], true);   // 只动 cfg(15)，不碰间隔/脉宽
+}
+function renderEdge() {
+  const box = $('#edgeBox'); if (!box) return;
+  box.innerHTML = S.edge.map((v, i) =>
+    '<div class="erow"><span class="eid">ch' + i + '</span>' +
+    '<div class="seg" data-i="' + i + '">' +
+      '<button data-v="0"' + (v ? '' : ' class="on"') + '>上升沿</button>' +
+      '<button data-v="1"' + (v ? ' class="on"' : '') + '>下降沿</button>' +
+    '</div></div>').join('');
+  $$('#edgeBox .seg button').forEach(b => b.onclick = () => {
+    const i = +b.parentNode.dataset.i, v = +b.dataset.v;
+    if (S.edge[i] === v) return;
+    S.edge[i] = v;
+    renderEdge();
+    edgeWrite();
+    toast('ch' + i + ' → ' + (v ? '下降沿' : '上升沿'));
+  });
+}
+
+function drawShutter() {
+  const cv = $('#c-shutter'); if (!cv || !cv.clientWidth) return;
+  const c = fitCanvas(cv), g = c.g, w = c.w, h = c.h;
+  g.clearRect(0, 0, w, h);
+  const t1 = parseFloat($('#shT1').value) || 0, t2 = parseFloat($('#shT2').value) || 0,
+        t3 = parseFloat($('#shT3').value) || 0, per = Math.max(1, parseFloat($('#shPer').value) || 1);
+  const padL = 12, padR = 12, padT = 22, padB = 20;
+  const iw = w - padL - padR, ih = h - padT - padB;
+  const X = t => padL + iw * Math.min(1, Math.max(0, t / per));
+  const ok = t1 < t2 && t2 < t3 && t3 <= per;
+  $('#shCheck').innerHTML = ok ? '<span style="color:var(--ok)">时序合法</span>'
+    : '<span style="color:var(--warn)">要求 T1 &lt; T2 &lt; T3 ≤ 周期</span>';
+  g.fillStyle = css('--panel3'); g.fillRect(padL, padT + ih * .55, iw, 12);
+  g.fillStyle = 'rgba(47,191,113,.75)'; g.fillRect(padL, padT + ih * .1, Math.max(2, X(t3) - padL), 14);
+  g.fillStyle = 'rgba(245,165,36,.7)'; g.fillRect(X(t1), padT + ih * .45, Math.max(2, X(t3) - X(t1)), 14);
+  const mark = (t, lab, col) => {
+    const x = X(t);
+    g.strokeStyle = col; g.beginPath(); g.moveTo(x, padT - 6); g.lineTo(x, padT + ih * .92); g.stroke();
+    g.fillStyle = col; g.font = '10px ' + css('--mono'); g.fillText(lab, Math.min(w - 46, x + 3), padT - 9);
+  };
+  mark(0, 'T0', css('--acc')); mark(t1, 'T1 开', css('--ok'));
+  mark(t2, 'T2 解 veto', css('--warn')); mark(t3, 'T3 关', css('--err'));
+  g.fillStyle = css('--dim'); g.font = '10px ' + css('--mono');
+  g.fillText('周期 ' + per + ' µs', padL, h - 4);
+}
+function applyShut() {
+  const q = id => Math.max(0, Math.round((parseFloat($(id).value) || 0) * 40));
+  let ctl = 0;
+  if (pillOn('shEn')) ctl |= 1;
+  if (pillOn('shCyc')) ctl |= 2;
+  post([{ i: 5, v: ctl }, { i: 6, v: parseInt($('#shSel').value) || 0 }, { i: 7, v: q('#shPer') },
+        { i: 8, v: q('#shT1') }, { i: 9, v: q('#shT2') }, { i: 10, v: q('#shT3') }]).then(() => {
+    if (pillOn('shRun')) {
+      post([{ i: 11, v: 0 }], [], true).then(() => setTimeout(() => post([{ i: 11, v: 1 }], [], true), 30));
+    } else post([{ i: 11, v: 0 }], [], true);
+  });
+}
+
+async function initSeq() {
+  log('开始初始化序列', 'act');
+  const step = async (txt, w, t) => { await post(w, t, true); log('· ' + txt, 'act'); };
+  const cur = ((S.st && S.st.cfg && (S.st.cfg[17] >>> 0)) || 0);
+  const keep1 = cur & 0x2;                 // 保留 bit1（忽略 buffer 满）
+  await step('关触发流（保留 bit1）', [{ i: 17, v: (keep1 | 1) >>> 0 }]);
+  await step('清内部间隔与边沿', [{ i: 16, v: 0 }, { i: 15, v: 0 }]);
+  await step('SERDES 复位', [{ i: 14, v: 3 }]);
+  await new Promise(r => setTimeout(r, 10));
+  await step('释放 SERDES 复位', [{ i: 14, v: 0 }]);
+  await step('LUT 清零', Array.from({ length: 8 }, (_, k) => ({ i: 18 + k, v: 0 })));
+  await step('LUT0=0x2 并装载', [{ i: 18, v: 2 }], [26]);
+  await step('忽略 busy / 快门 veto，DUT 全关', [{ i: 1, v: 0xFF }, { i: 2, v: 1 }, { i: 0, v: 0 }]);
+  await step('清 FIFO', [], [12]);
+  await step('RunActive 0', [{ i: 11, v: 0 }]);
+  await new Promise(r => setTimeout(r, 40));
+  await step('RunActive 脉冲', [{ i: 11, v: 1 }]);
+  await step('开触发流（保留 bit1）', [{ i: 17, v: keep1 >>> 0 }]);
+  log('初始化完成：外部触发 ch0，流已开', 'ok');
+  toast('初始化完成', 'ok');
+  syncNow();
+}
+
+function renderRegs() {
+  if (!S.meta) return;
+  const q = S.regQ.toLowerCase();
+  const cfgNames = S.meta.cfg_names || {}, stsNames = S.meta.sts_names || {};
+  const cfgDoc = S.meta.cfg_doc || {}, stsDoc = S.meta.sts_doc || {};
+  const sts = (S.st && S.st.sts) || [];
+  const showCfg = S.regFilter !== 'sts', showSts = S.regFilter !== 'cfg';
+  const rows = [];
+  // 搜索除名称与序号外，也匹配位说明文字（找“buffer 满”这类关键词很有用）
+  function hit(nm, i, doc) {
+    if (!q) return true;
+    if (nm.toLowerCase().indexOf(q) >= 0) return true;
+    if (String(i) === q) return true;
+    if (doc) {
+      if ((doc.a || '').toLowerCase().indexOf(q) >= 0) return true;
+      if ((doc.d || '').toLowerCase().indexOf(q) >= 0) return true;
+      const bs = doc.b || [];
+      for (let k = 0; k < bs.length; k++) if (String(bs[k][2]).toLowerCase().indexOf(q) >= 0) return true;
+    }
+    return false;
+  }
+  if (showCfg) for (let i = 0; i < 40; i++) {
+    const doc = cfgDoc[i] || null;
+    const nm = (doc && doc.n) || cfgNames[i] || ('cfg' + i);
+    if (!hit(nm, i, doc)) continue;
+    rows.push(rowHtml(i, 'cfg', nm, S.st ? (S.st.cfg[i] | 0) : 0, i <= 36, doc));
+  }
+  if (showSts) for (let i = 0; i < 64; i++) {
+    const doc = stsDoc[i] || null;
+    const nm = (doc && doc.n) || stsNames[i] || ('sts' + i);
+    if (!hit(nm, i, doc)) continue;
+    rows.push(rowHtml(i, 'sts', nm, sts[i] | 0, false, doc));
+  }
+  $('#regBody').innerHTML = rows.join('') || '<tr><td colspan="5" class="empty">没有匹配项</td></tr>';
+  $$('#regBody .bits').forEach(bx => {
+    if (bx.dataset.kind !== 'cfg') return;
+    const idx = +bx.dataset.idx;
+    $$('i', bx).forEach(cell => cell.onclick = () => {
+      const cur = (S.st.cfg[idx] >>> 0);
+      post([{ i: idx, v: (cur ^ (1 << (+cell.dataset.b))) >>> 0 }], [], true);
+    });
+  });
+  $$('#regBody .docBtn').forEach(th => {
+    th.onclick = () => toggleRegDoc(th);
+    // SSE 每秒会触发 renderRegs() 整表重建；按 data-key 把用户手动展开的行恢复回来
+    if (S.regDocSet.has(th.dataset.key)) setRegDoc(th, true);
+  });
+  if (S.regDocOpen) $$('#regBody .docBtn').forEach(th => setRegDoc(th, true));
+}
+/* 名称格：主名 + 模块标签 +（可展开的）逐位说明 */
+function rowHtml(i, kind, nm, v, writable, doc) {
+  const u = v >>> 0;
+  let bits = '';
+  for (let k = 0; k < 32; k++) {
+    const b = 31 - k, on = (u >>> b) & 1;
+    bits += '<i class="' + (on ? 'on' : '') + '" data-b="' + b + '" title="bit' + b + '">' + on + '</i>';
+  }
+  const idx = (kind === 'cfg' ? 'C' : 'S') + String(i).padStart(2, '0');
+  let nameCell = '<td class="regName">' +
+    '<span class="mono regId">' + esc(nm) + '</span>' +
+    (writable ? '' : ' <span class="roTag">只读</span>') +
+    (doc && doc.a ? ' <span class="addrTag mono">' + esc(doc.a) + '</span>' : '') +
+    (doc && doc.m ? ' <span class="modTag">' + esc(doc.m) + '</span>' : '');
+  if (doc && ((doc.b && doc.b.length) || doc.d)) {
+    nameCell += '<div class="regTools"><button class="docBtn" data-key="' + kind + i + '" title="展开/收起逐位说明">说明 ▾</button></div>';
+  }
+  nameCell += doc && doc.d ? '<div class="regDesc">' + esc(doc.d) + '</div>' : '';
+  nameCell += '</td>';
+  let main = '<tr><td class="mono">' + idx + '</td>' + nameCell +
+    '<td class="mono">' + H8(u) + '</td><td class="mono">' + u + '</td>' +
+    '<td><span class="bits" data-kind="' + kind + '" data-idx="' + i + '">' + bits + '</span></td></tr>';
+  if (doc && ((doc.b && doc.b.length) || doc.d)) {
+    main += '<tr class="regDocRow" style="display:none"><td></td><td colspan="4">' + regDocHtml(doc) + '</td></tr>';
+  }
+  return main;
+}
+/* 逐位说明表：每个位域一行（位宽 / 名称 / 说明） */
+function regDocHtml(doc) {
+  const bs = (doc.b || []).slice().sort((x, y) => y[0] - x[0]);   // 高位在上
+  let rows = '';
+  bs.forEach(b => {
+    const hi = +b[0], lo = +b[1], txt = String(b[2]);
+    const span = hi === lo ? ('bit' + hi) : ('[' + hi + ':' + lo + ']');
+    const width = hi === lo ? 1 : (hi - lo + 1);
+    const reserved = /^未用|^恒 0|^保留/.test(txt);
+    rows += '<tr' + (reserved ? ' class="reserved"' : '') + '>' +
+      '<td class="mono bitSpan">' + span + '</td>' +
+      '<td class="mono bitW">' + width + '</td>' +
+      '<td class="bitTxt">' + esc(txt) + '</td></tr>';
+  });
+  let head = '';
+  if (doc.a || doc.m) {
+    head = '<div class="docHead">' +
+      (doc.a ? '<span class="mono">偏移 ' + esc(doc.a) + '</span>' : '') +
+      (doc.m ? '<span class="modTag">' + esc(doc.m) + '</span>' : '') +
+      '</div>';
+  }
+  return '<div class="regDoc">' + head +
+    '<table class="bitTable"><thead><tr><th>位</th><th>宽</th><th>功能</th></tr></thead>' +
+    '<tbody>' + rows + '</tbody></table></div>';
+}
+function toggleRegDoc(btn) {
+  const on = !btn.classList.contains('open');
+  const key = btn.dataset.key;
+  if (key) { if (on) S.regDocSet.add(key); else S.regDocSet.delete(key); }
+  setRegDoc(btn, on);
+}
+function setRegDoc(btn, on) {
+  const tr = btn.closest('tr');
+  const next = tr && tr.nextElementSibling;
+  btn.classList.toggle('open', on);
+  btn.textContent = on ? '收起 ▴' : '说明 ▾';
+  if (next && next.classList.contains('regDocRow')) next.style.display = on ? '' : 'none';
+}
+function toggleAllRegDoc() {
+  S.regDocOpen = !S.regDocOpen;
+  $('#bRegDoc').classList.toggle('on', S.regDocOpen);
+  $('#bRegDoc').textContent = S.regDocOpen ? '收起说明' : '展开说明';
+  if (!S.regDocOpen) S.regDocSet.clear();
+  $$('#regBody .docBtn').forEach(th => setRegDoc(th, S.regDocOpen));
+}
+
+async function loadPresets() {
+  try { const j = await api('presets'); renderPresets(j.presets || []); }
+  catch (e) { log('读预设失败：' + e.message, 'err'); }
+}
+function renderPresets(list) {
+  $('#pCount').textContent = list.length;
+  if (!list.length) { $('#presetList').innerHTML = '<div class="empty">还没有预设，填个名字点“保存当前配置”</div>'; return; }
+  $('#presetList').innerHTML = list.map(p =>
+    '<div class="card" style="box-shadow:none"><div class="b" style="display:flex;align-items:center;gap:8px;padding:8px 12px;flex-wrap:wrap">' +
+    '<b style="font-size:13px">' + esc(p.name) + '</b>' +
+    '<span style="color:var(--dim);font-size:11px" class="mono">' + new Date(p.mtime * 1000).toLocaleString() + '</span>' +
+    '<span style="flex:1"></span>' +
+    '<button class="sm pri" data-apply="' + esc(p.name) + '">应用</button>' +
+    '<button class="sm" data-diff="' + esc(p.name) + '">对比</button>' +
+    '<button class="sm" data-dl="' + esc(p.name) + '">下载</button>' +
+    '<button class="sm danger" data-del="' + esc(p.name) + '">删除</button></div></div>').join('');
+  $$('#presetList [data-apply]').forEach(b => b.onclick = () => applyPreset(b.dataset.apply));
+  $$('#presetList [data-diff]').forEach(b => b.onclick = () => showDiff(b.dataset.diff));
+  $$('#presetList [data-dl]').forEach(b => b.onclick = () => downloadPreset(b.dataset.dl));
+  $$('#presetList [data-del]').forEach(b => b.onclick = async () => {
+    if (!confirm('删除预设 “' + b.dataset.del + '”？')) return;
+    try { const j = await api('presets/' + encodeURIComponent(b.dataset.del), { method: 'DELETE' }); renderPresets(j.presets || []); toast('已删除', 'ok'); }
+    catch (e) { toast('删除失败：' + e.message, 'err'); }
+  });
+}
+function fetchPreset(name) { return api('presets/' + encodeURIComponent(name)); }
+async function applyPreset(name) {
+  try {
+    const p = await fetchPreset(name);
+    if (!p.cfg) throw new Error('预设里没有 cfg');
+    const writes = [], toggles = [];
+    const cur = (S.st && S.st.cfg) || [];
+    for (let i = 0; i <= 36; i++) {
+      if (i === 12 || i === 26) { toggles.push(i); continue; }
+      const want = (p.cfg[i] >>> 0) & 0xFFFFFFFF;
+      if (cur[i] !== want) writes.push({ i: i, v: want });
+    }
+    log('应用预设 ' + name + '：' + writes.length + ' 个寄存器 + ' + toggles.length + ' 个 toggle', 'act');
+    await post(writes, toggles, true);
+    toast('已应用预设 ' + name, 'ok');
+    syncNow();
+  } catch (e) { toast('应用失败：' + e.message, 'err'); }
+}
+async function showDiff(name) {
+  try {
+    const p = await fetchPreset(name);
+    const cur = (S.st && S.st.cfg) || [];
+    const names = (S.meta && S.meta.cfg_names) || {};
+    const out = [];
+    for (let i = 0; i <= 36; i++) {
+      const a = cur[i] >>> 0, b = (p.cfg[i] >>> 0) & 0xFFFFFFFF;
+      if (a !== b) out.push('<div class="e"><span class="t mono">cfg ' + i + '</span><span>' +
+        esc(names[i] || ('cfg' + i)) + '：当前 <b class="mono">' + H8(a) + '</b> → 预设 <b class="mono">' + H8(b) + '</b></span></div>');
+    }
+    $('#diffBox').innerHTML = out.length ? out.join('') : '<div class="empty">与当前配置完全相同</div>';
+  } catch (e) { toast('对比失败：' + e.message, 'err'); }
+}
+function downloadPreset(name) {
+  fetchPreset(name).then(p => {
+    const blob = new Blob([JSON.stringify(p, null, 1)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name.replace(/[^\w.\-]/g, '_') + '.json'; a.click();
+  });
+}
+async function savePreset() {
+  const name = ($('#pName').value || '').trim();
+  if (!name) { toast('先填预设名', 'err'); return; }
+  const cfg = (S.st && S.st.cfg) || [];
+  try {
+    const j = await api('presets/' + encodeURIComponent(name), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cfg: cfg, note: 'saved from console' })
+    });
+    renderPresets(j.presets || []);
+    toast('已保存到板子', 'ok'); log('保存预设 ' + name, 'ok');
+  } catch (e) { toast('保存失败：' + e.message, 'err'); }
+}
+
+function renderLog() {
+  const f = S.logFilter;
+  const list = S.logs.filter(e => f === 'all' || e.cls === f);
+  $('#logCount').textContent = S.logs.length;
+  $('#logFull').innerHTML = list.length
+    ? list.map(e => '<div class="e ' + e.cls + '"><span class="t">' + e.t + '</span><span>' + esc(e.msg) + '</span></div>').join('')
+    : '<div class="empty">还没有操作</div>';
+}
+function renderDashLog() {
+  const el = $('#dash-log'); if (!el) return;
+  $('#dash-log-n').textContent = S.logs.length;
+  const list = S.logs.slice(0, 6);
+  el.innerHTML = list.length ? list.map(e =>
+    '<div style="font-size:11.5px;display:grid;grid-template-columns:58px 1fr;gap:8px" class="' + e.cls + '">' +
+    '<span style="color:var(--dim);font-family:var(--mono)">' + e.t + '</span><span>' + esc(e.msg) + '</span></div>').join('')
+    : '<div class="empty">还没有操作</div>';
+}
+
+function setSw(id, on) { const e = $('#' + id); if (e) e.classList.toggle('on', !!on); }
+function swOn(id) { const e = $('#' + id); return !!(e && e.classList.contains('on')); }
+function segSet(id, v) { $$('#' + id + ' button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); }
+function segGet(id) { const b = $('#' + id + ' button.on'); return b ? b.dataset.v : 'aida'; }
+function pillSet(id, on) { const e = $('#' + id); if (e) e.classList.toggle('on', !!on); }
+function pillOn(id) { return $('#' + id).classList.contains('on'); }
+
+function showView(v) {
+  $$('.side a').forEach(a => a.classList.toggle('on', a.dataset.v === v));
+  $$('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
+  if (v === 'dash' && S.st) { drawChart($('#c-fifo'), [{ vals: S.hist.fifo, color: css('--acc'), fill: 'rgba(76,141,255,.12)' }], { mark: 8191 * .8, yMax: 8191 }); drawChart($('#c-rate'), [{ vals: S.hist.rate, color: css('--ok') }, { vals: S.hist.inrate, color: css('--info') }], { yPad: true }); }
+  if (v === 'regs') renderRegs();
+  if (v === 'presets') loadPresets();
+  if (v === 'shutter') drawShutter();
+  if (v === 'thr') thrLoad();
+  if (v === 'dir') dirLoad();
+  if (v === 'net') { netRefresh(); clearInterval(netTimer); netTimer = setInterval(netRefresh, 1000); }
+  if (v !== 'net') clearInterval(netTimer);
+  if (v === 'wr') { wrEnter(); clearInterval(wrTimer); wrTimer = setInterval(wrRefresh, 1500); wrTermStart(); }
+  if (v !== 'wr') { clearInterval(wrTimer); wrTermStop(); }
+}
+
+/* ================= HDMI 信号方向（cfg32~36 三态使能） ================= */
+/* 器件侧：ENABLE_xxx_FROM_FPGA_HDMI <= fw_cfg_regs(32..36)(g_NUM_DUTS-1 downto 0)
+   位 = 1 → 该信号线由 FPGA 驱动（输出）；位 = 0 → FPGA 作输入（IOBUF 高阻）。
+   EUDET：TRIG/CONT 输出、BUSY/CLK 输入、SPARE 不用；
+   AIDA（含带触发号）：只有 BUSY 输入，TRIG/CONT/SPARE/CLK 全输出。 */
+const DIR_W = [
+  { i: 32, n: 'BUSY' }, { i: 33, n: 'CONT' }, { i: 34, n: 'TRIG' },
+  { i: 35, n: 'SPARE' }, { i: 36, n: 'CLK' }
+];
+const DIR_PRESET = {
+  eudet: { 32: 0x00, 33: 0xFF, 34: 0xFF, 35: 0x00, 36: 0x00 },
+  aida: { 32: 0x00, 33: 0xFF, 34: 0xFF, 35: 0xFF, 36: 0xFF },
+  allin: { 32: 0x00, 33: 0x00, 34: 0x00, 35: 0x00, 36: 0x00 },
+  allout: { 32: 0xFF, 33: 0xFF, 34: 0xFF, 35: 0xFF, 36: 0xFF }
+};
+function buildDir() {
+  $('#dirBody').innerHTML = Array.from({ length: 8 }, (_, ch) =>
+    '<tr><td><b>HDMI' + (ch + 1) + '</b> <span style="color:var(--dim);font-size:10.5px">bit' + ch + '</span></td>' +
+    DIR_W.map(w => '<td class="c"><span class="sw" data-w="' + w.i + '" data-b="' + ch + '"></span></td>').join('') +
+    '</tr>').join('');
+  $$('#dirBody .sw').forEach(el => el.onclick = () => { el.classList.toggle('on'); renderDirState(); });
+  $$('#dirPreset button').forEach(b => b.onclick = () => {
+    const p = DIR_PRESET[b.dataset.m];
+    $$('#dirBody .sw').forEach(el => el.classList.toggle('on', !!(((p[+el.dataset.w] || 0) >> (+el.dataset.b)) & 1)));
+    $$('#dirPreset button').forEach(x => x.classList.toggle('on', x === b));
+    $('#dirMode').textContent = b.textContent.trim();
+    renderDirState();
+  });
+  $('#bDir').onclick = dirApply;
+  $('#bDirLoad').onclick = dirLoad;
+  $('#bDirFromMode').onclick = dirFromMode;
+  $('#bDirIn').onclick = () => dirSetAll(false);
+  $('#bDirOut').onclick = () => dirSetAll(true);
+}
+function dirFromMode() {
+  const cfg = (S.st && S.st.cfg) || [];
+  const c3 = (cfg[3] >>> 0);
+  let aida = 0;
+  for (let i = 0; i < 8; i++) if (c3 & (1 << (2 * i))) aida |= 1 << i;
+  $$('#dirBody .sw').forEach(el => {
+    const bit = +el.dataset.b;
+    const isAida = !!(aida & (1 << bit));
+    const w = +el.dataset.w;
+    // BUSY(32) 恒为输入；EUDET: CONT/TRIG 输出、SPARE/CLK 输入；AIDA: CONT/TRIG/SPARE/CLK 全输出
+    let on = false;
+    if (w === 33 || w === 34) on = true;
+    else if (w === 35 || w === 36) on = isAida;
+    el.classList.toggle('on', on);
+  });
+  $('#dirMode').textContent = '按接口模式生成（' + (aida ? '含 AIDA 通道 ' + dirMaskNames(aida) : '全部 EUDET') + '）';
+  renderDirState();
+  toast('已按接口模式填好方向，点「写入方向」生效', 'ok');
+}
+function dirMaskNames(mask) {
+  const out = [];
+  for (let i = 0; i < 8; i++) if (mask & (1 << i)) out.push('HDMI' + (i + 1));
+  return out.join('/');
+}
+function dirWords() {
+  const w = {};
+  DIR_W.forEach(x => w[x.i] = 0);
+  $$('#dirBody .sw').forEach(el => {
+    if (el.classList.contains('on')) w[+el.dataset.w] |= 1 << (+el.dataset.b);
+  });
+  return w;
+}
+function dirSetAll(on) {
+  $$('#dirBody .sw').forEach(el => el.classList.toggle('on', !!on));
+  $('#dirMode').textContent = on ? '全输出' : '全输入';
+  renderDirState();
+}
+function dirApply() {
+  const w = dirWords();
+  post(DIR_W.map(x => ({ i: x.i, v: w[x.i] & 0xFF })), [], false)
+    .then(() => { setTimeout(() => renderDirState(), 250); });
+}
+function dirLoad() {
+  const cfg = (S.st && S.st.cfg) || [];
+  $$('#dirBody .sw').forEach(el => el.classList.toggle('on', !!(((cfg[+el.dataset.w] >>> 0) >> (+el.dataset.b)) & 1)));
+  renderDirState();
+}
+function renderDirState() {
+  if (!$('#dirState')) return;
+  const cfg = (S.st && S.st.cfg) || [];
+  const sts = (S.st && S.st.sts) || [];
+  const want = dirWords();
+  const bad = [];
+  DIR_W.forEach((x, k) => {
+    const cur = (cfg[x.i] >>> 0) & 0xFF;
+    if (cur !== (want[x.i] & 0xFF)) bad.push(x.n + ' 板上' + H8(cur) + ' 待写' + H8(want[x.i] & 0xFF));
+  });
+  const rb = DIR_W.map((x, k) => x.n + '=' + H8((sts[48 + k] >>> 0) & 0xFF)).join('  ');
+  const el = $('#dirState');
+  el.textContent = bad.length ? ('与板子不一致：' + bad.join('；')) : '与板上一致';
+  el.title = '回读 sts(48~52)：' + rb;
+}
+
+/* ================= DUT busy 大开关（已合并到 DUT 页） ================= */
+
+/* ================= 忽略 DUT busy（DUT 页一键全开/全关） ================= */
+function setAllBusy(on) {
+  for (let i = 0; i < 8; i++) { const el = $('#db' + i); if (el) el.classList.toggle('on', !!on); }
+  post([{ i: 1, v: on ? 0xFF : 0x00 }], [], true)
+    .then(() => toast(on ? '已忽略全部 8 路 DUT busy' : '已恢复 DUT busy 否决', 'ok'));
+}
+
+/* ================= 阈值电压 ================= */
+const THR_MIN = -1300, THR_MAX = 1300;
+S.thr = [0, 0, 0, 0, 0, 0, 0, 0];
+S.thrDirty = [false, false, false, false, false, false, false, false];
+
+function buildThr() {
+  const g = $('#thrGrid'); if (!g) return;
+  g.innerHTML = Array.from({ length: 8 }, (_, i) =>
+    '<div class="thrrow" id="tr' + i + '"><span class="chn">ch' + i + '</span>' +
+    '<input type="range" id="ts' + i + '" min="' + THR_MIN + '" max="' + THR_MAX + '" step="5" value="0">' +
+    '<input class="num" id="tn' + i + '" type="number" min="' + THR_MIN + '" max="' + THR_MAX + '" step="5" value="0" style="width:80px">' +
+    '<span class="unit">mV</span></div>').join('');
+  for (let i = 0; i < 8; i++) {
+    const s = $('#ts' + i), n = $('#tn' + i);
+    s.oninput = () => { n.value = s.value; thrDirty(i, true); };
+    n.onchange = () => { s.value = n.value; thrDirty(i, true); };
+  }
+}
+function thrDirty(i, d) {
+  S.thrDirty[i] = d;
+  const row = $('#tr' + i); if (row) row.classList.toggle('dirty', !!d);
+}
+function thrSync() {
+  for (let i = 0; i < 8; i++) { S.thr[i] = +$('#tn' + i).value || 0; thrDirty(i, true); }
+}
+async function thrPush() {
+  thrSync();
+  try {
+    const j = await api('thr', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mv: S.thr })
+    });
+    const bad = (j.items || []).filter(it => !it.ok);
+    (j.items || []).forEach(it => log('ch' + it.ch + ' 阈值 ' + it.mv + ' mV（D=' + it.code + '）' + (it.ok ? '' : ' 失败'), it.ok ? 'ok' : 'err'));
+    if (bad.length) toast(bad.length + ' 个通道写入失败：' + (bad[0].error || 'DAC 没应答'), 'err');
+    else { toast('8 路阈值已写入', 'ok'); for (let i = 0; i < 8; i++) thrDirty(i, false); }
+    renderThrState(j.dac);
+  } catch (e) { toast('写入失败：' + e.message, 'err'); }
+}
+async function thrLoad() {
+  try {
+    const j = await api('hw');
+    renderThrState(j.dac);
+    if (j.dac && j.dac.mv) {
+      j.dac.mv.forEach((v, i) => { if ($('#ts' + i)) { $('#ts' + i).value = v; $('#tn' + i).value = v; thrDirty(i, false); } });
+      if (j.dac.source === 'state_file') {
+        const unk = j.dac.unknown || [];
+        toast('已读回上次写入的记录（' + (j.dac.saved_at || '') + '）' + (unk.length ? '；ch' + unk.join('/ch') + ' 从没设过，显示 0' : ''), 'ok');
+      } else toast('板子上还没有记录，显示的是默认值；先写一次就有了', 'warn');
+      log('读回阈值记录：' + (j.dac.mv || []).join(' / ') + ' mV（' + (j.dac.source === 'state_file' ? '来自 ' + j.dac.state_file : '内存默认值') + '）', 'ok');
+    }
+  } catch (e) { /* 老后端没有 /api/hw */ }
+}
+function renderThrState(d) {
+  const el = $('#thrState'); if (!el) return;
+  if (!d) { el.textContent = '后端未加载 tlu_hw'; return; }
+  if (d.sim) { el.textContent = '模拟模式'; return; }
+  const be = d.backend || 'native';
+  const via = be === 'regtool' ? '经 tlu_regtool 写 DAC' : '直写 AXI IIC 寄存器';
+  if (!d.ok) { el.textContent = 'IIC 打开失败：' + (d.error || ''); return; }
+  const scanBtn = $('#bThrScan');
+  if (scanBtn) scanBtn.style.display = (be === 'regtool') ? 'none' : '';
+  const rec = d.source === 'state_file'
+    ? ' · 记录 ' + (d.saved_at || '') : ' · 无记录';
+  el.textContent = 'IIC 正常 · ' + via + rec;
+  el.title = 'DAC（AD5662/AD5665R）没有回读命令，硅片里的码值读不回来；' +
+    '这里显示的是 tlu_regtool 每次写成功后落盘的记录（' + (d.state_file || '') + '）。';
+  const note = $('#thrNote');
+  if (note && be === 'regtool') {
+    note.textContent = '链路：网页 → tlu_hw → 板上的 tlu_regtool（AXI IIC @0x41600000 → DA1 0x3E 通道 0~3 / DA2 0x26 通道 4~7）。' +
+      '换算：Vth = 2·Vdac − 1.3 V，所以 Vdac = (Vth+1.3)/2，D = Vdac/1.3·65536。' +
+      '回读：DAC 不支持回读，「读回上次设定」读的是 /var/lib/tlu-web/dac_state 里的写入记录。';
+  }
+}
+
+/* ================= 触发条件：八通道 AND / OR ================= */
+function renderAoLuts(luts) {
+  const box = $('#aoLuts'); if (!box) return;
+  const val = v => typeof v === 'string' ? v : H8(v >>> 0);
+  box.innerHTML = (luts || []).map((w, k) =>
+    '<span class="chip"><b>LUT' + k + '</b> ' + val(w) + '</span>').join('');
+}
+function buildAoPresets() {
+  const box = $('#aoPresets'); if (!box) return;
+  const items = [['all', '全选'], ['none', '清零']];
+  for (let i = 0; i < 8; i++) items.push(['ch' + i, '仅 ch' + i]);
+  box.innerHTML = items.map(it => '<span class="pill" data-p="' + it[0] + '">' + it[1] + '</span>').join('');
+  $$('#aoPresets .pill').forEach(p => p.onclick = () => {
+    const k = p.dataset.p, bs = $$('#aoCh button');
+    bs.forEach((b, i) => b.classList.toggle('on', k === 'all' || (k.indexOf('ch') === 0 && i === +k.slice(2))));
+  });
+}
+function buildAo() {
+  const box = $('#aoCh'); if (!box) return;
+  box.innerHTML = Array.from({ length: 8 }, (_, i) =>
+    '<button data-ch="' + i + '" class="on">ch' + i + '</button>').join('');
+  $$('#aoCh button').forEach(b => b.onclick = () => b.classList.toggle('on'));
+  $$('#aoMode button').forEach(b => b.onclick = () => segSet('aoMode', b.dataset.v));
+  buildAoPresets();
+}
+async function aoApply() {
+  const chans = $$('#aoCh button').map(b => b.classList.contains('on'));
+  try {
+    const j = await api('trig/logic', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode: segGet('aoMode'), channels: chans })
+    });
+    if (j.luts) renderAoLuts(j.luts);
+    if (j.status) applyStatus(j.status);
+    const sel = chans.map((v, i) => v ? 'ch' + i : '').filter(Boolean).join(',') || '（无，全部清零）';
+    log('触发条件：' + segGet('aoMode').toUpperCase() + ' [' + sel + '] → 已写入 8 个 LUT', 'ok');
+    toast('已写入并装载 8 个 LUT', 'ok');
+  } catch (e) { toast('写入失败：' + e.message, 'err'); }
+}
+
+/* ================= 以太网直传（DMA → DDR → 用户态 → TCP） ================= */
+let netTimer = null;
+let netBusy = false;
+let netLastState = 'idle';
+function netMB(n) { return (n / 1e6).toFixed(2); }
+// 后端 NetStream.status() 的 mb_s 是 MiB/s（÷1048576）；页面统一按十进制 MB/s 显示，
+// 与「20 M×24 B=480 MB/s」「天花板 33.62 MB/s」同一口径。
+function netMBs(mib) { return (mib * 1.048576).toFixed(2); }
+/* 电脑端保存路径：以 \ 或 / 结尾 = 目录，自动补时间戳文件名 */
+function netOutPath() {
+  let p = ($('#netOut') && $('#netOut').value || '').trim();
+  if (!p) p = '.\\artifacts-wr-tlu\\net\\';
+  if (/[\\\/]$/.test(p)) {
+    const d = new Date();
+    const z = n => (n < 10 ? '0' : '') + n;
+    p += 'net-' + d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()) + '-' +
+      z(d.getHours()) + z(d.getMinutes()) + z(d.getSeconds()) + '.bin';
+  }
+  return p;
+}
+function netCmdText() {
+  const port = ($('#netPort').value || '5001').trim();
+  return 'python .\\scripts\\net-recv.py --port ' + port +
+    ' --out ' + netOutPath() + ' --seconds ' +
+    (parseInt($('#netSecs').value, 10) || 30);
+}
+function netOutSync() {
+  $('#netCmd').textContent = netCmdText();
+  const h = $('#netOutHint');
+  if (h) {
+    const esc = netOutPath().replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    h.innerHTML = '实际保存：<code>' + esc + '</code>';
+  }
+}
+function renderLive(j, st) {
+  const cap = (j && j.ceiling_mb) || 48.0;
+  const setBox = (el, cls) => { if (el) el.className = 'lv' + (cls || ''); };
+  $('#netLiveCap').textContent = cap.toFixed(2);
+
+  // ① PL 事件率（sts(20) 差分）与它对应的记录负载
+  const pl = (j && typeof j.pl === 'number') ? j.pl : null;
+  const load = (j && typeof j.load_mb === 'number') ? j.load_mb : null;
+  $('#netLivePl').innerHTML = pl === null
+    ? '<span style="font-size:13px;color:var(--dim);font-weight:500">等采样</span>'
+    : Math.round(pl).toLocaleString() + '<small>evt/s</small>';
+  $('#netLiveLoad').textContent = load === null ? '—' : load.toFixed(2) + ' MB/s';
+  setBox($('#netLivePl').parentNode, load === null ? '' : (load > cap ? ' err' : (load > cap * 0.85 ? ' warn' : '')));
+
+  // ② 期望负载占链路能力（2 MHz 实测 36.09 MB/s 是已知可达点）
+  const cpct = (j && typeof j.ceiling_pct === 'number') ? j.ceiling_pct : null;
+  $('#netLiveCeil').innerHTML = cpct === null ? '—' : cpct.toFixed(1) + '<small>%</small>';
+  setBox($('#netLiveCeil').parentNode, cpct === null ? '' : (cpct >= 100 ? ' err' : (cpct >= 85 ? ' warn' : '')));
+
+  // ③ 事件丢失率：= 环覆盖丢周期占比（DDR 环被覆盖；PL FIFO 在推流时是空的，不是丢数原因）
+  const evt = (j && typeof j.drop_evt_pct === 'number') ? j.drop_evt_pct : null;
+  const per = (j && typeof j.drop_pct === 'number') ? j.drop_pct : null;
+  const lv = (j && typeof j.fifo_level === 'number') ? j.fifo_level : null;
+  if (evt === null) {
+    $('#netLiveDrop').innerHTML = '—';
+  } else if (evt > 0) {
+    $('#netLiveDrop').innerHTML = evt.toFixed(evt < 1 ? 2 : 1) + '<small>%</small>';
+  } else {
+    $('#netLiveDrop').innerHTML = '0<small>%</small>';
+  }
+  const bits = [];
+  if (per !== null) bits.push('环覆盖 ' + per.toFixed(2) + '%');
+  // FIFO 只是旁证：推流中为 0 说明 PL 没积压，丢了是消费端慢；st=done 时满属正常（DMA 已停）
+  if (lv !== null && st && st.state === 'running') bits.push('FIFO ' + lv + '/8191');
+  $('#netLiveDropSub').textContent = bits.join(' · ') || '环覆盖丢数 ÷ (进环 + 覆盖)';
+  setBox($('#netLiveDrop').parentNode,
+    evt === null ? '' : (evt > 1 ? ' err' : (evt > 0 ? ' warn' : '')));
+}
+function renderNet(j) {
+  const st = (j && j.stream) || {};
+  const state = st.state || 'idle';
+  const tag = $('#netState');
+  tag.textContent = state === 'running' ? '推流中' : (state === 'done' ? '已完成' : (state === 'error' ? '出错' : '空闲'));
+  tag.className = 'tagm' + (state === 'running' ? ' ok' : (state === 'error' ? ' err' : ''));
+  const rate = state === 'running' && st.mb_s ? netMBs(st.mb_s) + ' MB/s' : '—';
+  $('#netRate').textContent = rate;
+  const rows = [];
+  if (state === 'running') {
+    rows.push(['目标', st.host + ':' + st.port]);
+    rows.push(['已推', st.periods + ' 周期 / ' + netMB(st.bytes) + ' MB']);
+    rows.push(['速率', rate + (st.evt_s ? '  (~' + Math.round(st.evt_s) + ' evt/s)' : '')]);
+    rows.push(['已用 / 剩余', (st.elapsed || 0).toFixed(1) + ' s / ' + (st.remaining || 0).toFixed(1) + ' s']);
+    rows.push(['丢周期', String(st.lost || 0) + (st.lost ? '  ← 环被覆盖，考虑加深 num_periods' : '')]);
+  } else if (state === 'done' || state === 'error') {
+    rows.push(['结果', st.msg || state]);
+    rows.push(['共推', (st.periods || 0) + ' 周期 / ' + netMB(st.bytes || 0) + ' MB']);
+    const avg = st.bytes && st.finished && st.started
+      ? (st.bytes / (st.finished - st.started) / 1e6)
+      : (st.duration ? (st.bytes || 0) / st.duration / 1e6 : 0);
+    rows.push(['平均', avg.toFixed(2) + ' MB/s']);
+    rows.push(['丢周期', String(st.lost || 0)]);
+    if (st.host) rows.push(['目标', st.host + ':' + st.port]);
+  }
+  $('#netInfo').innerHTML = rows.length
+    ? rows.map(r => '<div class="capitem"><b>' + r[0] + '</b> ' + r[1] + '</div>').join('')
+    : '<div class="empty">还没有开始</div>';
+  const d = (j && j.dma) || {};
+  $('#netDma').innerHTML = d.ok
+    ? chip('period <b>' + d.period_size + '</b> B') +
+      chip('num <b>' + d.num_periods + '</b>') +
+      chip('环 <b>' + netMB(d.buf_len) + '</b> MB') +
+      chip('缓冲 <b>' + (st.mb_s ? Math.round(d.buf_len / (st.mb_s * 1048576) * 1000) : '—') + '</b> ms')
+    : chip('读不到 /dev/tlu_dma：先 insmod', 'err');
+  renderLive(j, st);
+  if (state !== netLastState) {
+    if (state === 'done') toast('直传完成：' + (st.periods || 0) + ' 周期 / ' + netMB(st.bytes || 0) + ' MB', 'ok');
+    if (state === 'error') toast('直传出错：' + (st.msg || ''), 'err');
+    netLastState = state;
+  }
+}
+async function netRefresh() {
+  if (netBusy) return; netBusy = true;
+  try { renderNet(await api('net')); } catch (e) { /* ignore */ }
+  netBusy = false;
+}
+async function netStart() {
+  const host = ($('#netHost').value || '').trim();
+  if (!host) { toast('先填电脑 IP', 'err'); return; }
+  try {
+    const j = await api('net/start', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        host: host,
+        port: parseInt($('#netPort').value, 10) || 5001,
+        seconds: parseInt($('#netSecs').value, 10) || 30,
+        skip: parseInt($('#netSkip').value, 10) || 0
+      })
+    });
+    if (!j.ok) toast('启动失败：' + (j.error || ''), 'err');
+    else toast('已开始推流到 ' + host, 'ok');
+    renderNet(j);
+  } catch (e) { toast('启动失败：' + e.message, 'err'); }
+}
+async function netStop() {
+  try {
+    const j = await api('net/stop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    renderNet(j);
+    toast('已停止', 'info');
+  } catch (e) { toast('停止失败：' + e.message, 'err'); }
+}
+function buildNet() {
+  try {
+    const saved = localStorage.getItem('tlu.netOut');
+    if (saved) $('#netOut').value = saved;
+  } catch (e) { }
+  netOutSync();
+  $('#netPort').oninput = netOutSync;
+  $('#netSecs').oninput = netOutSync;
+  $('#netOut').oninput = () => {
+    try { localStorage.setItem('tlu.netOut', $('#netOut').value); } catch (e) { }
+    netOutSync();
+  };
+  $('#bNetStart').onclick = netStart;
+  $('#bNetStop').onclick = netStop;
+  $('#bNetCopy').onclick = () => {
+    const t = $('#netCmd').textContent;
+    if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => toast('已复制', 'ok'), () => toast('复制失败', 'err'));
+    else toast('浏览器不支持剪贴板，手动选中复制', 'info');
+  };
+}
+
+/* ================= .bin 解包 / 断号检查（纯前端） ================= */
+const BIN_MAGIC = 0x3FFFFFF;
+const BIN_SUB = 40000000;          // 亚秒：每秒 0..39 999 999（40 MHz）后归零
+const BIN_TICK = 25e-9;            // 25 ns（40 MHz）
+const BIN = { file: null, size: 0, running: false, stop: false, csv: [] };
+
+function binBytes(n) {
+  if (n >= 1073741824) return (n / 1073741824).toFixed(2) + ' GiB';
+  if (n >= 1048576) return (n / 1048576).toFixed(1) + ' MiB';
+  if (n >= 1024) return (n / 1024).toFixed(1) + ' KiB';
+  return n + ' B';
+}
+function binSetK(id, v, foot) {
+  const e = document.getElementById(id); if (e) e.textContent = v;
+  if (foot !== undefined && foot !== null) {
+    const f = document.getElementById(id + 'f'); if (f) f.textContent = foot;
+  }
+}
+function binInit() {
+  const f = document.getElementById('binFile');
+  document.getElementById('bBinPick').onclick = function () { f.click(); };
+  f.onchange = function () { if (f.files && f.files.length) binSetFile(f.files[0]); };
+  const dz = document.getElementById('binDrop');
+  dz.ondragover = function (e) { e.preventDefault(); dz.classList.add('on'); };
+  dz.ondragleave = function () { dz.classList.remove('on'); };
+  dz.ondrop = function (e) {
+    e.preventDefault(); dz.classList.remove('on');
+    const fs = e.dataTransfer && e.dataTransfer.files;
+    if (fs && fs.length) binSetFile(fs[0]);
+  };
+  document.getElementById('bBinRun').onclick = binRun;
+  document.getElementById('bBinStop').onclick = function () {
+    if (BIN.running) { BIN.stop = true; toast('正在停止…', 'info'); }
+  };
+  document.getElementById('bBinCsv').onclick = binSaveCsv;
+  document.getElementById('bBinData').onclick = binSaveData;
+}
+function binSetFile(file) {
+  BIN.file = file; BIN.size = file.size;
+  document.getElementById('binName').textContent = file.name + ' · ' + binBytes(file.size)
+    + ' · ' + new Date(file.lastModified).toLocaleString();
+  document.getElementById('binTag').textContent = file.name;
+  document.getElementById('binBar').style.width = '0%';
+  document.getElementById('binRows').innerHTML = '<tr><td colspan="8" class="empty">已选文件，点「开始解包」</td></tr>';
+  ['binK1', 'binK2', 'binK3', 'binK4', 'binK5', 'binK6'].forEach(function (id) { binSetK(id, '—'); });
+  document.getElementById('binNote').textContent = '文件已就绪：' + file.name + '（' + binBytes(file.size) + '）。点「开始解包」逐条检查。';
+}
+function binTs(v) {
+  if (v === null || v === undefined || !isFinite(v)) return '—';
+  const sec = Math.floor(v);
+  let ns = Math.round((v - sec) * 1e9);
+  if (ns >= 1e9) ns -= 1e9;
+  let t = String(ns);
+  while (t.length < 9) t = '0' + t;
+  return nf(sec) + '.' + t;
+}
+function binHit(st, kind, off, prev, cur, miss) {
+  if (st.rows.length >= 300) return;
+  st.rows.push({ i: st.n, off: off, kind: kind, prev: prev, cur: cur, miss: miss, t: st.t,
+    abs: st.absT, absPrev: st.absPrev });
+  st.csv.push([off, kind, prev >>> 0, cur >>> 0, miss, st.t.toFixed(6),
+    (st.absT === null ? '' : st.absT.toFixed(9))].join(','));
+}
+function binMode(st) {
+  let mode = 0, cnt = 0;
+  Object.keys(st.hist).forEach(function (k) {
+    if (st.hist[k] > cnt) { cnt = st.hist[k]; mode = +k; }
+  });
+  return mode;
+}
+function binScan(st, data, base) {
+  const rec = st.rec;
+  const len = data.length;
+  const dv = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  let o = 0;
+  let guard = 0;
+  while (o + rec <= len) {
+    const w2l = dv.getUint32(o + 16, true);
+    if (((w2l >>> 6) >>> 0) !== BIN_MAGIC) {
+      const lim = Math.min(o + rec * 4, len - rec + 1);
+      let nxt = -1;
+      for (let k = o + 1; k < lim; k++) {
+        if (((dv.getUint32(k + 16, true) >>> 6) >>> 0) === BIN_MAGIC) { nxt = k; break; }
+      }
+      if (nxt < 0) { st.badBytes += rec; o += rec; continue; }
+      st.badBytes += nxt - o; st.resync++; o = nxt; continue;
+    }
+    const lo0 = dv.getUint32(o, true), hi0 = dv.getUint32(o + 4, true);
+    const lo1 = dv.getUint32(o + 8, true);
+    const ev = lo1 >>> 0;
+    // 状态字低 6 位：bit4 = 本地时基（非 UTC）
+    const stb = w2l & 0x3F;
+    if (stb & 0x10) st.loc++; else st.utc++;
+    const et = (hi0 >>> 28) & 0xF;
+    const vr = (hi0 >>> 16) & 0xFFF;
+    const sec = (((hi0 & 0xFFFF) << 6) | (lo0 >>> 26)) >>> 0;
+    const sub = lo0 & 0x3FFFFFF;
+    const absT = sec + sub * BIN_TICK;          // 记录自带的时间，与是否连续无关
+    st.absPrev = st.absT;
+    st.absT = absT;
+    st.types[et] = (st.types[et] || 0) + 1;
+    st.vars[vr] = (st.vars[vr] || 0) + 1;
+    if (st.prevEv === null) {
+      st.firstEv = ev; st.firstSec = sec; st.t = 0; st.firstAbs = absT;
+    } else {
+      const d = (ev - st.prevEv) >>> 0;
+      if (d === 0) { st.dup++; binHit(st, '重号', base + o, st.prevEv, ev, 0); }
+      else if (d > 1) {
+        if (d >= 0x80000000) { st.back++; binHit(st, '回退', base + o, st.prevEv, ev, 0); }
+        else if (d > 1000000) { st.epoch++; binHit(st, '跳变', base + o, st.prevEv, ev, 0); }
+        else { st.gaps++; st.lost += d - 1; binHit(st, '断号', base + o, st.prevEv, ev, d - 1); }
+      }
+    }
+    if (st.prevSub !== null) {
+      const ds = (sub - st.prevSub + BIN_SUB) % BIN_SUB;
+      let add = ds;
+      if (st.prevSec !== null) {
+        const dsec = (sec - st.prevSec + 4194304) % 4194304;   // 秒计数 22 位
+        if (dsec > 1 && dsec < 1048576) add += (dsec - 1) * BIN_SUB;
+      }
+      st.ticks += add;
+      if (ds < 4000) st.hist[ds] = (st.hist[ds] || 0) + 1;
+      st.t = st.ticks * BIN_TICK;      // 只用于显示相对时间，不参与连续性判定
+    }
+    st.prevEv = ev; st.prevSub = sub; st.prevSec = sec;
+    st.lastEv = ev; st.lastSec = sec; st.lastAbs = absT; st.n++;
+    o += rec;
+    guard++;
+    if (guard > 2000000) break;      // 每 200 万条让出一次主线程
+  }
+  return o;
+}
+function binPaint(st) {
+  const bar = document.getElementById('binBar');
+  if (bar) bar.style.width = (st.size ? Math.min(100, st.off * 100 / st.size) : 0).toFixed(1) + '%';
+  binSetK('binK1', nf(st.n), '条（' + binBytes(st.n * st.rec) + ' / ' + binBytes(st.size) + '）');
+  if (st.firstEv === null) return;
+  const span = ((st.lastEv - st.firstEv) >>> 0);
+  const jumps = st.epoch + st.back;
+  binSetK('binK2', H8(st.firstEv) + ' → ' + H8(st.lastEv),
+    jumps ? '含 ' + nf(jumps) + ' 处跳变，跨度不可比' : '跨度 ' + nf(span) + ' 条（逐条 +1）');
+  binSetK('binK3', nf(st.gaps + st.dup + st.back + st.epoch),
+    '断 ' + nf(st.gaps) + ' · 重 ' + nf(st.dup) + ' · 退 ' + nf(st.back)
+    + ' · 跳 ' + nf(st.epoch));
+  binSetK('binK4', nf(st.lost), st.n ? '占 ' + (st.lost * 100 / (st.n + st.lost)).toFixed(3) + '%' : '按触发号推算');
+  binSetK('binK5', binBytes(st.badBytes), '重同步 ' + nf(st.resync) + ' 次');
+  const dur = st.ticks * BIN_TICK;
+  const tspan = st.loc ? '本地时间跨度' : 'TAI 跨度';
+  const mode = binMode(st);
+  if (mode > 0) {
+    binSetK('binK6', nf(Math.round(1e9 / (mode * 25))) + ' 条/s',
+      '最常见间隔 ' + mode + ' tick（' + (mode * 25) + ' ns）· ' + tspan + ' ' + dur.toFixed(3) + ' s');
+  } else {
+    binSetK('binK6', '—', tspan + ' ' + dur.toFixed(3) + ' s');
+  }
+  const th = document.getElementById('binAbsTh');
+  if (th) {
+    const mixed = st.loc > 0 && st.utc > 0;
+    th.textContent = st.loc === 0 ? '绝对时间（TAI）'
+      : (mixed ? '绝对时间（TAI/本地）' : '绝对时间（本地）');
+    th.style.color = st.loc ? 'var(--warn)' : '';
+    th.title = st.loc
+      ? nf(st.loc) + ' 条记录的状态位 bit4=1（本地时基），这部分时间不是 UTC'
+      : '取自记录自身的 sec + subsec×25 ns';
+  }
+  const rows = st.rows;
+  const el = document.getElementById('binRows');
+  if (el) {
+    if (!rows.length) {
+      el.innerHTML = '<tr><td colspan="8" class="empty">' + (st.off >= st.size ? '没有发现断号 / 错位' : '解析中…') + '</td></tr>';
+    } else {
+      el.innerHTML = rows.map(function (r) {
+        const cls = (r.kind === '断号') ? '' : 'err';
+        const tip = '上一条 ' + (st.loc ? '本地时间' : 'TAI') + ' ' + binTs(r.absPrev) + ' → 当前 ' + binTs(r.abs);
+        return '<tr><td class="n">' + nf(r.i) + '</td><td class="n">' + nf(r.off) + '</td>'
+          + '<td><span class="binkind ' + cls + '">' + r.kind + '</span></td>'
+          + '<td class="n">' + H8(r.prev) + '</td><td class="n">' + H8(r.cur) + '</td>'
+          + '<td class="n">' + (r.miss ? nf(r.miss) : '—') + '</td>'
+          + '<td class="n">' + r.t.toFixed(6) + ' s</td>'
+          + '<td class="n" title="' + tip + '">' + binTs(r.abs) + '</td></tr>';
+      }).join('');
+    }
+  }
+}
+async function binRun() {
+  if (BIN.running) return;
+  if (!BIN.file) { toast('先选一个 .bin 文件', 'err'); return; }
+  const rec = parseInt(document.getElementById('binRec').value, 10) || 24;
+  if (rec < 24 || rec % 8 !== 0) { toast('记录大小要是 8 的倍数且 ≥ 24', 'err'); return; }
+  BIN.running = true; BIN.stop = false;
+  const st = {
+    rec: rec, size: BIN.size, off: 0, n: 0, badBytes: 0, resync: 0, loc: 0, utc: 0,
+    prevEv: null, firstEv: null, lastEv: null, prevSub: null, firstSec: null, lastSec: null,
+    ticks: 0, t: 0, gaps: 0, lost: 0, dup: 0, back: 0, epoch: 0, prevSec: null, hist: {},
+    absT: null, absPrev: null, firstAbs: null, lastAbs: null,
+    types: {}, vars: {}, rows: [], csv: ['偏移,类型,上一条,当前,缺口,相对秒,绝对TAI']
+  };
+  document.getElementById('binRows').innerHTML = '<tr><td colspan="8" class="empty">解析中…</td></tr>';
+  const t0 = performance.now();
+  let carry = null, base = 0;
+  const CH = 8 << 20;
+  let chunk = 0;
+  try {
+  while (st.off < st.size && !BIN.stop) {
+    const end = Math.min(st.off + CH, st.size);
+    const buf = new Uint8Array(await BIN.file.slice(st.off, end).arrayBuffer());
+    let data = buf, dataBase = st.off;
+    if (carry && carry.length) {
+      data = new Uint8Array(carry.length + buf.length);
+      data.set(carry, 0); data.set(buf, carry.length);
+      dataBase = base;
+    }
+    const used = binScan(st, data, dataBase);
+    const rem = data.length - used;
+    carry = rem > 0 ? data.slice(used) : null;
+    base = dataBase + used;
+    st.off = end;
+    chunk++;
+    binPaint(st);
+    await new Promise(function (r) { setTimeout(r, 0); });
+  }
+  } catch (binErr) {
+    BIN.running = false; BIN.stop = false;
+    const em = '读取 / 解析失败：' + ((binErr && binErr.message) ? binErr.message : String(binErr))
+      + '（文件被移动、删除或正在被别的程序改写？重新选一次文件再试）';
+    document.getElementById('binBar').style.width = '0%';
+    document.getElementById('binRows').innerHTML = '<tr><td colspan="8" class="empty">'
+      + esc(em) + '</td></tr>';
+    document.getElementById('binNote').textContent = em;
+    log('解包失败：' + ((binErr && binErr.message) ? binErr.message : String(binErr)), 'err');
+    toast('解包失败，见卡片里的提示', 'err');
+    return;
+  }
+  BIN.running = false;
+  BIN.csv = st.csv;
+  document.getElementById('binBar').style.width = (st.off >= st.size ? 100 : st.off * 100 / st.size).toFixed(1) + '%';
+  const dur = st.ticks * BIN_TICK;
+  const bad = st.gaps + st.dup + st.back + st.epoch;
+  const secs = ((st.lastSec === null || st.firstSec === null) ? 0 : ((st.lastSec - st.firstSec) >>> 0));
+  const mode = binMode(st);
+  const rate = mode > 0 ? Math.round(1e9 / (mode * 25)) : (dur > 0 ? Math.round(st.n / dur) : 0);
+  const note = document.getElementById('binNote');
+  const tt = (Object.keys(st.types).length ? Object.keys(st.types).map(function (k) { return 'type' + k + '×' + nf(st.types[k]); }).join(' ') : '');
+  let txt;
+  if (!st.n) {
+    txt = '一条有效记录都没找到：确认选的是 net-recv 写出的 .bin（纯 24 B 记录流，没有 20 B 帧头），或记录大小填错了。';
+  } else if (bad === 0) {
+    txt = '触发号完全连续：' + nf(st.n) + ' 条记录，' + H8(st.firstEv) + ' → ' + H8(st.lastEv)
+      + ' 逐条 +1，无断号、无重号、无回退、无跳变'
+      + (st.badBytes === 0 ? '，栅格也对齐（无错位）。'
+        : '；但栅格错位 ' + binBytes(st.badBytes) + '（重同步 ' + nf(st.resync) + ' 次），说明 PL 侧丢过非整数条记录。')
+      + (st.loc ? '本地时间跨度 ' : 'TAI 跨度 ') + dur.toFixed(3) + ' s（' + binTs(st.firstAbs) + ' → ' + binTs(st.lastAbs) + '），记录率 '
+      + nf(rate) + ' 条/s。' + (tt ? ' ' + tt : '');
+  } else {
+    txt = (BIN.stop ? '（已手动停止）' : '') + '触发号不连续：' + nf(bad) + ' 处异常（共 ' + nf(st.n) + ' 条记录，'
+      + H8(st.firstEv) + ' → ' + H8(st.lastEv) + '）；断号 ' + nf(st.gaps) + ' 处（缺 ' + nf(st.lost) + ' 条）、重号 '
+      + nf(st.dup) + '、回退 ' + nf(st.back) + '、跳变 ' + nf(st.epoch)
+      + '；栅格错位 ' + binBytes(st.badBytes)
+      + '（重同步 ' + nf(st.resync) + ' 次）。' + (st.loc ? '本地时间跨度 ' : 'TAI 跨度 ') + dur.toFixed(3) + ' s（' + binTs(st.firstAbs) + ' → ' + binTs(st.lastAbs) + '），记录率 '
+      + nf(rate) + ' 条/s。' + (tt ? ' ' + tt : '');
+  }
+  if (st.loc > 0) {
+    txt += ' 注意：其中 ' + nf(st.loc) + ' 条记录的状态位 bit4=1，表示记录时是本地时基'
+      + '（晶振时钟，或白兔失锁超过约 1.125 s），这部分记录的绝对时间不是 UTC。';
+  }
+  if (note) note.textContent = txt;
+  log('解包 ' + BIN.file.name + '：' + nf(st.n) + ' 条，异常 ' + nf(bad) + ' 处', bad ? 'warn' : 'ok');
+  toast(bad === 0 && st.badBytes === 0 ? '触发号完全连续' : '有 ' + nf(bad) + ' 处异常，见下表',
+    bad === 0 && st.badBytes === 0 ? 'ok' : 'err');
+  BIN.last = st;
+  BIN.ms = Math.round(performance.now() - t0);
+  if (BIN.ms) binSetK('binK6', nf(rate) + ' 条/s',
+    '最常见间隔 ' + mode + ' tick（' + (mode * 25) + ' ns）· ' + (st.loc ? '本地时间跨度 ' : 'TAI 跨度 ') + dur.toFixed(3)
+    + ' s · 解析 ' + BIN.ms + ' ms');
+}
+let binExporting = false;
+// 导出解包后的完整记录：分块读 → 逐条展开 → 分片拼 Blob（不拼单条大字符串）
+async function binSaveData() {
+  if (binExporting) return;
+  if (!BIN.file) { toast('先选一个 .bin 文件', 'err'); return; }
+  const rec = parseInt(document.getElementById('binRec').value, 10) || 24;
+  const limEl = document.getElementById('binCsvLim');
+  let lim = parseInt(limEl && limEl.value, 10);
+  if (!(lim > 0)) lim = 200000;
+  lim = Math.min(lim, 1000000);
+  const btn = document.getElementById('bBinData');
+  const bar = document.getElementById('binBar');
+  const h8 = v => ('00000000' + (v >>> 0).toString(16).toUpperCase()).slice(-8);
+  binExporting = true;
+  if (btn) { btn.disabled = true; btn.textContent = '导出中…'; }
+  const t0 = performance.now();
+  const head = ['#', '偏移', '触发号', '触发号HEX', '事件类型', '变量', '秒', '亚秒tick', '时间(s)',
+    '状态', '本地时基', 't0', 't1', 't2', 't3', 't4', 't5', 't6', 't7', 'w0', 'w1', 'w2'];
+  const parts = ['\ufeff' + head.join(',') + '\n'];
+  let rows = [];
+  const CH = 8 << 20;
+  let p = 0, n = 0, bad = 0;
+  try {
+    while (p < BIN.size && n < lim) {
+      const end = Math.min(p + CH, BIN.size);
+      const data = new Uint8Array(await BIN.file.slice(p, end).arrayBuffer());
+      const dv = new DataView(data.buffer, data.byteOffset, data.byteLength);
+      let o = 0;
+      while (o + rec <= data.length && n < lim) {
+        const w2l = dv.getUint32(o + 16, true);
+        if (((w2l >>> 6) >>> 0) !== BIN_MAGIC) { o++; bad++; continue; }   // 逐字节找锚点
+        const lo0 = dv.getUint32(o, true), hi0 = dv.getUint32(o + 4, true);
+        const lo1 = dv.getUint32(o + 8, true), hi1 = dv.getUint32(o + 12, true);
+        const hi2 = dv.getUint32(o + 20, true);
+        const ev = lo1 >>> 0;
+        const et = (hi0 >>> 28) & 0xF;
+        const vr = (hi0 >>> 16) & 0xFFF;
+        const sec = (((hi0 & 0xFFFF) << 6) | (lo0 >>> 26)) >>> 0;
+        const sub = lo0 & 0x3FFFFFF;
+        const stb = w2l & 0x3F;
+        n++;
+        rows.push([n, p + o, ev, '0x' + h8(ev), et, '0x' + vr.toString(16).toUpperCase(),
+          sec, sub, (sec + sub * BIN_TICK).toFixed(9), stb, (stb & 0x10) ? 1 : 0,
+          hi1 >>> 24, (hi1 >>> 16) & 0xFF, (hi1 >>> 8) & 0xFF, hi1 & 0xFF,
+          hi2 >>> 24, (hi2 >>> 16) & 0xFF, (hi2 >>> 8) & 0xFF, hi2 & 0xFF,
+          '0x' + h8(hi0) + h8(lo0), '0x' + h8(hi1) + h8(lo1), '0x' + h8(hi2) + h8(w2l)
+        ].join(','));
+        if (rows.length >= 4000) { parts.push(rows.join('\n') + '\n'); rows = []; }
+        o += rec;
+      }
+      p += o;
+      if (bar) bar.style.width = (BIN.size ? Math.min(100, p * 100 / BIN.size) : 0).toFixed(1) + '%';
+      await new Promise(r => setTimeout(r, 0));      // 让出主线程，页面不卡
+    }
+    if (rows.length) { parts.push(rows.join('\n') + '\n'); rows = []; }
+    const blob = new Blob(parts, { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = (BIN.file.name.replace(/\.bin$/i, '') || 'tlu') + '-data.csv';
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    const ms = Math.round(performance.now() - t0);
+    const cut = (n >= lim && p < BIN.size) ? '（已截断到 ' + nf(lim) + ' 行，剩下的请用 pc\\bin2csv.py）' : '';
+    toast('已导出 ' + nf(n) + ' 条记录' + cut, 'ok');
+    log('导出解包 CSV：' + nf(n) + ' 行 / ' + binBytes(p) + ' / ' + ms + ' ms'
+      + (bad ? ' / 跳过 ' + nf(bad) + ' B' : ''), 'ok');
+  } catch (e) {
+    toast('导出失败：' + (e && e.message ? e.message : e), 'err');
+    log('导出解包 CSV 失败：' + (e && e.message ? e.message : e), 'err');
+  } finally {
+    binExporting = false;
+    if (btn) { btn.disabled = false; btn.textContent = '导出解包 CSV'; }
+  }
+}
+function binSaveCsv() {
+  if (!BIN.csv || BIN.csv.length < 2) { toast('还没有异常行可导出', 'info'); return; }
+  const text = BIN.csv.join('\n') + '\n';
+  const blob = new Blob([text], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = (BIN.file ? BIN.file.name.replace(/\.bin$/i, '') : 'tlu') + '-breaks.csv';
+  document.body.appendChild(a); a.click();
+  setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  toast('已导出 ' + (BIN.csv.length - 1) + ' 行', 'ok');
+}
+binInit();
+
+/* 事件采集视图已移除（与「以太网直传」重复）：后端 /api/capture* 保留，pc\tlu.ps1 capture / decode 仍可用 */
+let wrTimer = null;
+
+async function syncNow() {
+  try { const s = await api('status'); applyStatus(s); syncForms(s); renderRegs(); }
+  catch (e) { toast('读取失败：' + e.message, 'err'); }
+}
+
+let es = null;
+function stream() {
+  if (es) es.close();
+  es = new EventSource(API + 'stream');
+  es.onopen = () => { $('#dot').className = 'dot on'; $('#fConn').textContent = '● 已连接'; };
+  es.onmessage = e => {
+    if (S.paused) return;
+    try { applyStatus(JSON.parse(e.data)); } catch (_) { }
+  };
+  es.onerror = () => { $('#dot').className = 'dot off'; $('#fConn').textContent = '● 断线重连中'; };
+}
+
+// 关掉浏览器的表单历史/自动填充下拉（Chrome 会在输入框下面弹一个白色建议框）
+function muteAutofill() {
+  $$('input, textarea').forEach(el => {
+    if (!el.getAttribute('autocomplete')) el.setAttribute('autocomplete', 'off');
+    if (el.tagName === 'TEXTAREA' || el.type === 'text' || el.type === 'search') {
+      el.setAttribute('spellcheck', 'false');
+      el.setAttribute('autocorrect', 'off');
+      el.setAttribute('autocapitalize', 'off');
+    }
+  });
+}
+
+// 动态插入的输入框（阈值网格、事件表单等）也要补上：监听 DOM 新增节点
+function muteAutofillTree(root) {
+  if (!root || root.nodeType !== 1) return;
+  const list = root.matches && root.matches('input, textarea')
+    ? [root]
+    : Array.from(root.querySelectorAll ? root.querySelectorAll('input, textarea') : []);
+  list.forEach(el => {
+    if (!el.getAttribute('autocomplete')) el.setAttribute('autocomplete', 'off');
+    if (el.tagName === 'TEXTAREA' || el.type === 'text' || el.type === 'search') {
+      el.setAttribute('spellcheck', 'false');
+      el.setAttribute('autocorrect', 'off');
+      el.setAttribute('autocapitalize', 'off');
+    }
+  });
+}
+
+function watchAutofill() {
+  const obs = new MutationObserver(muts => {
+    for (const m of muts) {
+      for (const n of m.addedNodes) muteAutofillTree(n);
+    }
+  });
+  obs.observe(document.body, { childList: true, subtree: true });
+}
+
+async function boot() {
+  muteAutofill();
+  watchAutofill();
+  buildDut(); renderEdge();
+  buildThr(); buildAo();
+  buildDir();
+  buildNet();
+  $('#shSel').innerHTML = Array.from({ length: 8 }, (_, i) => '<option>' + i + '</option>').join('');
+  try {
+    S.meta = await api('meta');
+    $('#fBase').textContent = S.meta.base || '—';
+    $('#fVer').textContent = S.meta.version || '—';
+    renderRegs();
+  } catch (e) { log('读 meta 失败：' + e.message, 'err'); }
+  try {
+    const s = await api('status');
+    applyStatus(s); syncForms(s);
+    log('已连接' + (s.sim ? '（模拟模式）' : '') + ' · 版本 ' + ((S.meta && S.meta.version) || ''), 'act');
+  } catch (e) {
+    $('#dot').className = 'dot off'; $('#fConn').textContent = '● 无法连接';
+    log('无法连接 api/status：' + e.message, 'err');
+  }
+  stream();
+  loadPresets();
+}
+
+$$('.side a').forEach(a => a.onclick = () => showView(a.dataset.v));
+$('#bRead').onclick = () => { syncNow(); log('已从板子读取当前配置', 'act'); };
+$('#bPause').onclick = () => {
+  S.paused = !S.paused;
+  $('#bPause').textContent = S.paused ? '▶ 继续' : '⏸ 暂停';
+  $('#bPause').classList.toggle('on', S.paused);
+};
+$('#bTheme').onclick = () => {
+  const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem('tlu-theme', t); } catch (_) { }
+  if (S.st) applyStatus(S.st);
+};
+$('#bDut').onclick = applyDut;
+$('#bDutOn').onclick = () => { for (let i = 0; i < 8; i++) setSw('de' + i, true); };
+$('#bDutOff').onclick = () => { for (let i = 0; i < 8; i++) setSw('de' + i, false); };
+$('#bShutVeto').onclick = () => post([{ i: 2, v: 1 }]);
+$('#bShutVetoOff').onclick = () => post([{ i: 2, v: 0 }]);
+$('#bShutVeto2').onclick = () => post([{ i: 2, v: 1 }]);
+$('#bParam').onclick = applyParam;
+$('#bEdgeRiseAll').onclick = () => { S.edge = [0,0,0,0,0,0,0,0]; renderEdge(); edgeWrite(); toast('8 路全部 → 上升沿'); };
+$('#bEdgeFallAll').onclick = () => { S.edge = [1,1,1,1,1,1,1,1]; renderEdge(); edgeWrite(); toast('8 路全部 → 下降沿'); };
+$('#pItvR').oninput = () => { $('#pItv').value = $('#pItvR').value; };
+$('#pItv').onchange = () => { $('#pItvR').value = Math.min(200, parseFloat($('#pItv').value) || 0); };
+$('#bVetoOn').onclick = () => setVetoBit(0, true);
+$('#bVetoOff').onclick = () => setVetoBit(0, false);
+$('#bIgnFullOn').onclick = () => setVetoBit(1, true);
+$('#bIgnFullOff').onclick = () => setVetoBit(1, false);
+$('#bShut').onclick = applyShut;
+['shT1', 'shT2', 'shT3', 'shPer'].forEach(id => $('#' + id).oninput = drawShutter);
+['shEn', 'shCyc', 'shRun'].forEach(id => $('#' + id).onclick = () => { $('#' + id).classList.toggle('on'); drawShutter(); });
+$('#q-init').onclick = initSeq;
+$('#q-veto-on').onclick = () => setVetoBit(0, true);
+$('#q-veto-off').onclick = () => setVetoBit(0, false);
+$('#q-ignfull').onclick = () => {
+  const cur = ((S.st && S.st.cfg && (S.st.cfg[17] >>> 0)) || 0);
+  setVetoBit(1, !(cur & 0x2));
+};
+$('#q-fifo').onclick = () => post([], [12]);
+$('#q-run').onclick = async () => {
+  await post([{ i: 11, v: 0 }], [], true);
+  await new Promise(r => setTimeout(r, 30));
+  await post([{ i: 11, v: 1 }], [], true);
+  toast('RunActive 已脉冲', 'ok');
+};
+$('#q-pll').onclick = async () => {
+  const cur = S.st ? (S.st.cfg[31] >>> 0) : 0;
+  await post([{ i: 31, v: (cur | 2) >>> 0 }], [], true);
+  await new Promise(r => setTimeout(r, 10));
+  await post([{ i: 31, v: (cur & ~2) >>> 0 }], [], true);
+  toast('PLL 软复位已触发', 'ok');
+};
+$('#q-serdrst').onclick = () => serdesResetBtn($('#q-serdrst'));
+$('#q-cntrst').onclick = () => cntResetBtn($('#q-cntrst'));
+$('#fAll').onclick = () => { S.regFilter = 'all'; setRegFilter('fAll'); };
+$('#fCfg').onclick = () => { S.regFilter = 'cfg'; setRegFilter('fCfg'); };
+$('#fSts').onclick = () => { S.regFilter = 'sts'; setRegFilter('fSts'); };
+function setRegFilter(id) { ['fAll', 'fCfg', 'fSts'].forEach(k => $('#' + k).classList.toggle('on', k === id)); renderRegs(); }
+$('#regQ').oninput = e => { S.regQ = e.target.value.trim(); renderRegs(); };
+$('#bRegDoc').onclick = toggleAllRegDoc;
+$('#bRegRefresh').onclick = syncNow;
+$('#bPresetSave').onclick = savePreset;
+$('#bPresetDl').onclick = () => {
+  const blob = new Blob([JSON.stringify({ cfg: (S.st && S.st.cfg) || [] }, null, 1)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = 'tlu-cfg-' + new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19) + '.json'; a.click();
+};
+$('#bPresetUp').onclick = () => $('#pFile').click();
+$('#pFile').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    try {
+      const j = JSON.parse(rd.result);
+      const cfg = j.cfg || j;
+      if (!Array.isArray(cfg)) throw new Error('不是 cfg 数组');
+      const writes = [];
+      for (let i = 0; i <= 36; i++) if (cfg[i] != null && i !== 12 && i !== 26) writes.push({ i: i, v: cfg[i] >>> 0 });
+      post(writes, [12, 26]);
+    } catch (err) { toast('导入失败：' + err.message, 'err'); }
+  };
+  rd.readAsText(f);
+};
+$$('[data-lf]').forEach(p => p.onclick = () => {
+  S.logFilter = p.dataset.lf;
+  $$('[data-lf]').forEach(q => q.classList.toggle('on', q === p));
+  renderLog();
+});
+$('#bLogClear').onclick = () => { S.logs = []; renderLog(); renderDashLog(); };
+$('#bLogDl').onclick = () => {
+  const txt = S.logs.slice().reverse().map(e => e.t + '  ' + e.msg).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([txt], { type: 'text/plain' }));
+  a.download = 'tlu-log-' + Date.now() + '.txt'; a.click();
+};
+$('#bBusyOn').onclick = () => setAllBusy(true);
+$('#bBusyOff').onclick = () => setAllBusy(false);
+$('#bAo').onclick = aoApply;
+$('#bThrAll').onclick = thrPush;
+$('#bThrZero').onclick = () => { for (let i = 0; i < 8; i++) { $('#ts' + i).value = 0; $('#tn' + i).value = 0; thrDirty(i, true); } };
+$('#bThrRead').onclick = thrLoad;
+$('#bThrScan').onclick = async () => {
+  toast('扫描 I2C 总线中…', 'warn');
+  try {
+    const j = await api('thr/scan');
+    const f = j.found || [];
+    if (f.length) { toast('找到 ' + f.length + ' 个器件：' + f.map(x => '0x' + x.toString(16)).join(' '), 'ok'); log('I2C 扫描命中 ' + f.map(x => '0x' + x.toString(16)).join(', '), 'ok'); }
+    else { toast('总线上没有任何器件应答（DAC 没供电/没插？）', 'err'); log('I2C 扫描 0x08~0x77 无应答', 'err'); }
+  } catch (e) { toast('扫描失败：' + e.message, 'err'); }
+};
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
+  const map = { '1': 'dash', '2': 'dut', '3': 'trig', '4': 'shutter', '5': 'regs', '6': 'presets', '7': 'log', '8': 'thr', '0': 'dir', 'w': 'wr', 'W': 'wr' };
+  if (map[e.key]) { showView(map[e.key]); return; }
+  if (e.key === 'r' || e.key === 'R') syncNow();
+  if (e.key === 'p' || e.key === 'P') $('#bPause').click();
+});
+/* ================= White Rabbit 白兔核 ================= */
+const WR = { ready: false, blocks: [], cur: 'diag', polling: false, cmdBusy: false, out: [], last: null,
+  termPos: null, termPosLost: false, termText: '', termTimer: null, termBusy: false, follow: true, lastRx: 0, ucv: null, uct: 0, hist: [], histIdx: null };
+const NL = String.fromCharCode(10);
+
+function wrPs(v) {
+  if (v === null || v === undefined) return '—';
+  return (v > 0 ? '+' : '') + v;
+}
+function wrBitCells(v) {
+  let s = '';
+  for (let n = 31; n >= 0; n--) s += '<i title="bit ' + n + '"' + (((v >>> n) & 1) ? ' class="on"' : '') + '></i>';
+  return s;
+}
+function wrTermPaint() {
+  const box = $('#wCmdOut');
+  if (!box) return;
+  box.textContent = WR.termText || '（还没有输出，试试 stat on）';
+  if (WR.follow) box.scrollTop = box.scrollHeight;
+}
+async function wrTermPoll() {
+  if (WR.termBusy) return;
+  WR.termBusy = true;
+  try {
+    const since = (WR.termPos === null || WR.termPos === undefined) ? -1 : WR.termPos;
+    const j = await api('wr/term?since=' + since);
+    // 服务重启后缓冲从 0 重新开始：位置倒退说明客户端位置失效了，
+    // 这时必须清空本地文本并从 0 重放，否则永远取不到新字节。
+    if (WR.termPos !== null && WR.termPos !== undefined && j.end < WR.termPos) {
+      WR.termPosLost = true;
+      WR.termPos = 0;
+      WR.termText = '';
+      wrTermPaint();
+      return;
+    }
+    WR.termPos = j.end;
+    if (j.text) {
+      WR.termText += j.text;
+      if (WR.termText.length > 26000) WR.termText = WR.termText.slice(-26000);
+      wrTermPaint();
+    }
+    if (j.text) WR.lastRx = Date.now();
+    const tag = $('#wTermTag');
+    if (tag) {
+      const live = WR.lastRx && (Date.now() - WR.lastRx) < 3000;
+      tag.textContent = j.busy ? '终端 · 发送中'
+        : (live ? '终端 · 流式接收' : '终端 · 空闲');
+    }
+  } catch (e) { /* 页面切走时静默 */ }
+  finally { WR.termBusy = false; }
+}
+function wrTermStart() {
+  wrTermPaint();
+  if (WR.termTimer) return;
+  wrTermPoll();
+  WR.termTimer = setInterval(wrTermPoll, 400);
+}
+function wrTermStop() {
+  if (WR.termTimer) { clearInterval(WR.termTimer); WR.termTimer = null; }
+}
+function wrHistStep(step) {
+  const h = WR.hist || [];
+  if (!h.length) return;
+  if (WR.histIdx === null || WR.histIdx === undefined) WR.histIdx = h.length;
+  WR.histIdx = Math.max(0, Math.min(h.length, WR.histIdx + step));
+  $('#wCmdIn').value = h[WR.histIdx] || '';
+}
+function wrEnter() {
+  wrTermStart();
+  if (WR.ready) return;
+  WR.ready = true;
+  wrLoadBlocks();
+  wrRefresh();
+}
+
+async function wrLoadBlocks() {
+  try {
+    const j = await api('wr/blocks');
+    WR.blocks = j.blocks || [];
+    $('#wBlocks').innerHTML = WR.blocks.map(b =>
+      '<span class="pill" data-b="' + b.key + '">' + esc(b.name) + ' · ' + b.count + '</span>').join('');
+    $$('#wBlocks .pill').forEach(p => p.onclick = () => { WR.cur = p.dataset.b; wrMarkBlock(); wrLoadBlock(); });
+    if (!WR.blocks.some(b => b.key === WR.cur) && WR.blocks.length) WR.cur = WR.blocks[0].key;
+    wrMarkBlock();
+    wrLoadBlock();
+  } catch (e) { toast('读取 WR 子块失败：' + e.message, 'err'); }
+}
+function wrMarkBlock() { $$('#wBlocks .pill').forEach(p => p.classList.toggle('on', p.dataset.b === WR.cur)); }
+
+async function wrLoadBlock() {
+  const tb = $('#wRegBody');
+  try {
+    const j = await api('wr/block/' + WR.cur);
+    const ws = (j.block && j.block.words) || [];
+    if (!ws.length) { tb.innerHTML = '<tr><td colspan="7" class="empty">该子块没有寄存器</td></tr>'; return; }
+    tb.innerHTML = ws.map(w => {
+      let act;
+      if (!w.rw) act = '<span class="roTag">只读</span>';
+      else if (WR.cur === 'uart') act = '<button data-wb="uart" data-wi="' + w.i + '" data-wv="80">9600</button>';
+      else act = '<button data-wb="' + WR.cur + '" data-wi="' + w.i + '" data-wv="snap">' + (w.v >>> 8 & 1 ? '解冻' : '冻结') + '</button>';
+      return '<tr><td class="c">' + w.i + '</td>'
+        + '<td>' + esc(w.name) + '</td>'
+        + '<td class="c" style="font-family:var(--mono)">' + H8(w.addr) + '</td>'
+        + '<td class="c" style="font-family:var(--mono);font-weight:600">' + H8(w.v) + '</td>'
+        + '<td><span class="bits wrbits">' + wrBitCells(w.v) + '</span></td>'
+        + '<td style="color:var(--sub)">' + esc(w.note || '') + '</td>'
+        + '<td class="c">' + act + '</td></tr>';
+    }).join('');
+    $$('#wRegBody button[data-wb]').forEach(btn => btn.onclick = () => {
+      if (btn.dataset.wv === 'snap') wrSnapshot(!(WR.last && WR.last.diag && WR.last.diag.snapshot_frozen));
+      else wrWrite(btn.dataset.wb, Number(btn.dataset.wi), Number(btn.dataset.wv));
+    });
+  } catch (e) {
+    tb.innerHTML = '<tr><td colspan="7" class="empty">读取失败：' + esc(e.message) + '</td></tr>';
+  }
+}
+
+function wrRow(name, val, note) {
+  return '<tr><td>' + esc(name) + '</td>'
+    + '<td class="c" style="font-family:var(--mono)">' + (val == null ? '—' : val) + '</td>'
+    + '<td style="color:var(--sub)">' + (note || '') + '</td></tr>';
+}
+
+function wrApply(j) {
+  const d = j.diag || {}, b = j.board || {}, u = j.uart || {};
+  $('#w-tag').textContent = '0x80082000 · ' + (j.sim ? '模拟' : ((j.diag && j.diag.snapshot_frozen) ? '已冻结' : '实时'));
+
+  const sv = $('#w-servo');
+  sv.style.fontSize = '15px';
+  sv.textContent = d.servostate_name || '—';
+  // 伺服更新计数（UCNT）不涨 = 伺服已停更，多半是模式被打成了 master
+  if (WR.ucv !== d.ucnt) { WR.ucv = d.ucnt; WR.uct = Date.now(); }
+  const stalled = WR.uct && (Date.now() - WR.uct) > 6000;
+  $('#w-servo-f').textContent = d.servostate != null
+    ? 'SERVOSTATE = ' + d.servostate + ' · ' + (d.servostate_cn || '') + (stalled ? ' · UCNT 已停更，检查模式' : '')
+    : '—';
+  $('#w-servo-f').style.color = stalled ? 'var(--warn)' : '';
+
+  const lk = $('#w-link');
+  lk.style.fontSize = '17px';
+  lk.textContent = (d.link ? 'LINK' : '无链路') + ' / ' + (d.locked ? 'LOCK' : '未锁');
+  $('#w-link-f').textContent = 'PSTAT = ' + H8(d.raw ? d.raw[3] : 0);
+
+  const pt = $('#w-ptp');
+  pt.style.fontSize = '15px';
+  pt.textContent = d.ptpstate_name || '—';
+  $('#w-ptp-f').textContent = d.ptpstate != null ? d.ptpstate + ' · ' + (d.ptpstate_cn || '') : '—';
+
+  $('#w-temp').textContent = d.temp ? d.temp.text + ' °C' : '—';
+  $('#w-temp-f').textContent = d.temp ? 'Q16.16 · 0x' + (d.raw ? (d.raw[19] >>> 0).toString(16).toUpperCase() : '') : '传感器未贴（0x80000000，正常）';
+  $('#w-tai').textContent = nf(d.sec);
+  $('#w-tai-f').textContent = 'ns ' + nf(d.ns) + ' · 40 位秒（MSB/LSB）';
+  $('#w-delay').innerHTML = wrPs(d.mu_ps) + '<small>ps</small>';
+  $('#w-delay-f').textContent = 'dms ' + wrPs(d.dms_ps) + ' · asym ' + wrPs(d.asym_ps);
+
+  const rows = [];
+  rows.push(wrRow('VER', H8(d.ver), '诊断寄存器版本，复位值 0x1'));
+  rows.push(wrRow('CTRL', H8(d.ctrl), 'bit0 DATA_VALID=1（瞬时值）· bit8 SNAPSHOT=' + (d.snapshot_frozen ? '1 已冻结' : '0 实时')));
+  rows.push(wrRow('WDIAG_SSTAT', H8(d.raw ? d.raw[2] : 0), 'bit0 WR_MODE=' + (d.wr_mode ? '1' : '0') + ' · [11:8] SERVOSTATE=' + d.servostate + ' ' + (d.servostate_name || '')));
+  rows.push(wrRow('WDIAG_PSTAT', H8(d.raw ? d.raw[3] : 0), 'bit0 LINK=' + (d.link ? 1 : 0) + ' · bit1 LOCKED=' + (d.locked ? 1 : 0)));
+  rows.push(wrRow('WDIAG_PTPSTAT', H8(d.raw ? d.raw[4] : 0), (d.ptpstate_name || '') + ' · ' + (d.ptpstate_cn || '')));
+  rows.push(wrRow('WDIAG_ASTAT', H8(d.astat), '辅助状态，正常为 0x1'));
+  rows.push(wrRow('TXFCNT / RXFCNT', nf(d.txfcnt) + ' / ' + nf(d.rxfcnt), '串口收发字符计数，正常持续增长'));
+  rows.push(wrRow('SEC_LSB + NS', nf(d.sec) + ' s + ' + nf(d.ns) + ' ns', 'TAI 时间；SEC_MSB 本项目恒 0'));
+  rows.push(wrRow('MU', wrPs(d.mu_ps), '主从往返延迟（皮秒）'));
+  rows.push(wrRow('DMS', wrPs(d.dms_ps), '主从延时（皮秒）'));
+  rows.push(wrRow('ASYM', wrPs(d.asym_ps), '链路不对称补偿（皮秒）'));
+  rows.push(wrRow('CKO', wrPs(d.cko_ps), '时钟偏移（皮秒），越小越好'));
+  rows.push(wrRow('SETP', wrPs(d.setp_ps), '相位设定点（皮秒）'));
+  rows.push(wrRow('UCNT', nf(d.ucnt), '更新计数'));
+  rows.push(wrRow('TEMP', d.temp ? d.temp.text + ' °C' : '—', d.temp ? 'Q16.16 定点，int 取高 16 位' : '0x80000000 = 传感器未贴，不是故障'));
+  $('#wDiagBody').innerHTML = rows.join('');
+
+  const bb = [];
+  bb.push(['板名', b.name || '—']);
+  bb.push(['内存', b.memsize_kb != null ? b.memsize_kb + ' KB' : '—']);
+  bb.push(['存储类型', b.storage_type === 0 ? 'SD 卡（0）' : String(b.storage_type)]);
+  bb.push(['STORAGE_SEC', b.storage_sec != null ? nf(b.storage_sec) + '（HWFR[31:16]）' : '—']);
+  bb.push(['SDBFS 基址', b.sdb_base != null ? H8(b.sdb_base) : '—']);
+  bb.push(['TCR', b.tcr != null ? H8(b.tcr) + ' · PPS ' + ((b.tcr >>> 31) ? '使能' : '关') : '—']);
+  bb.push(['TVR', b.tvr != null ? H8(b.tvr) : '—']);
+  bb.push(['SFP 模块', b.sfp_det ? '已插入' : '未检测到']);
+  bb.push(['按键', 'BTN1=' + (b.btn1 ? 1 : 0) + ' · BTN2=' + (b.btn2 ? 1 : 0)]);
+  $('#w-board').textContent = 'Syscon 0x80081000';
+  $('#wBoardBox').innerHTML = bb.map(r => '<div class="capitem"><b>' + r[0] + '</b> ' + r[1] + '</div>').join('');
+
+  $('#wUart').textContent = 'SR = ' + H8(u.raw) + (u.overrun ? ' · 溢出' : '') + (u.rx_full ? ' · RX 满' : '');
+}
+
+async function wrRefresh() {
+  if (WR.polling) return;
+  WR.polling = true;
+  try {
+    const j = await api('wr/status');
+    WR.last = j;
+    wrApply(j);
+  } catch (e) {
+    $('#wDiagBody').innerHTML = '<tr><td colspan="3" class="empty">读取失败：' + esc(e.message) + '</td></tr>';
+  } finally { WR.polling = false; }
+}
+
+async function wrCmd(cmd) {
+  cmd = (cmd || '').trim();
+  if (!cmd) return;
+  try {
+    await api('wr/term', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cmd: cmd })
+    });
+    WR.hist = (WR.hist || []).filter(x => x !== cmd);
+    WR.hist.push(cmd);
+    if (WR.hist.length > 40) WR.hist.shift();
+    WR.histIdx = null;
+    WR.follow = true;
+    log('WR 壳命令 ' + cmd, 'act');
+    setTimeout(wrTermPoll, 120);
+    // 命令可能改变模式/PTP 状态：立刻刷一次，再等 LM32 更新后补一次
+    setTimeout(() => { wrRefresh(); wrLoadBlock(); }, 600);
+    setTimeout(() => { wrRefresh(); wrLoadBlock(); }, 1800);
+  } catch (e) {
+    toast('发送失败：' + e.message, 'err');
+  }
+}
+
+async function wrStopStream() {
+  try {
+    const j = await api('wr/term/stop', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}'
+    });
+    toast('已停流' + (j.did && j.did.length ? '（' + j.did.join(' + ') + '）' : '（已在提示符）'), 'ok');
+    log('WR 停流 ' + (j.did || []).join('+'), 'act');
+    setTimeout(() => { wrRefresh(); wrLoadBlock(); }, 700);
+  } catch (e) { toast('停流失败：' + e.message, 'err'); }
+}
+
+async function wrWrite(block, i, value) {
+  try {
+    const j = await api('wr/write', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ block: block, i: i, value: value })
+    });
+    const ok = j.readback_ok !== false;
+    toast(block + '[' + i + '] 写入 ' + H8(j.wrote) + '，读回 ' + H8(j.after) + (j.note ? '（' + j.note + '）' : ''), ok ? 'ok' : 'warn');
+    log('WR 写 ' + block + '[' + i + '] ← ' + H8(j.wrote), 'act');
+    wrLoadBlock(); wrRefresh();
+  } catch (e) { toast('写入失败：' + e.message, 'err'); }
+}
+
+async function wrSnapshot(freeze) {
+  try {
+    const j = await api('wr/snapshot', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ freeze: !!freeze })
+    });
+    toast(freeze ? '已冻结诊断快照（CTRL bit8=1）' : '已解冻，恢复实时刷新', 'ok');
+    log('WR 诊断快照 ' + (freeze ? '冻结' : '解冻'), 'act');
+    wrRefresh();
+  } catch (e) { toast('快照操作失败：' + e.message, 'err'); }
+}
+
+async function wrBcr() {
+  try {
+    const j = await api('wr/bcr', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ baud: 9600 })
+    });
+    toast('BCR 已写入 ' + j.wrote + '（9600 8N1，只写寄存器，读回恒 0）', 'ok');
+    log('WR 串口 BCR ← ' + j.wrote, 'act');
+    wrRefresh();
+  } catch (e) { toast('设置 BCR 失败：' + e.message, 'err'); }
+}
+
+$('#bWrSnap').onclick = () => wrSnapshot(!(WR.last && WR.last.diag && WR.last.diag.snapshot_frozen));
+$('#bWrRead').onclick = () => { wrRefresh(); wrLoadBlock(); };
+$('#bWrBlocks').onclick = () => { wrLoadBlocks(); };
+$('#bWrCmd').onclick = () => { const v = $('#wCmdIn').value; $('#wCmdIn').value = ''; wrCmd(v); };
+$('#bWrEsc').onclick = wrStopStream;
+$('#bWrBcr').onclick = wrBcr;
+$('#bWrCfg').onclick = async () => {
+  const btn = $('#bWrCfg');
+  if (btn) btn.disabled = true;
+  try {
+    await wrRefresh();
+    await wrLoadBlocks();
+    toast('已从状态寄存器重新读取配置', 'ok');
+  } catch (e) { toast('刷新失败：' + e.message, 'err'); }
+  finally { if (btn) btn.disabled = false; }
+};
+$('#bWrClr').onclick = async () => {
+  try {
+    const j = await api('wr/term/clear', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    WR.termPos = j.end;
+  } catch (e) { WR.termPos = null; }
+  WR.termText = '';
+  wrTermPaint();
+};
+$('#wCmdIn').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); const v = $('#wCmdIn').value; $('#wCmdIn').value = ''; wrCmd(v); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); wrHistStep(-1); }
+  else if (e.key === 'ArrowDown') { e.preventDefault(); wrHistStep(1); }
+});
+$('#wCmdOut').addEventListener('scroll', () => {
+  const b = $('#wCmdOut');
+  WR.follow = (b.scrollTop + b.clientHeight) >= (b.scrollHeight - 24);
+});
+$$('#wCmdPills .pill').forEach(p => p.onclick = () => { wrCmd(p.dataset.c); });
+
+$$('#clkSeg button').forEach(b => { b.onclick = () => clkSwitch(+b.dataset.src); });
+window.addEventListener('resize', () => { if (S.st) applyStatus(S.st); drawShutter(); });
+
+try { const t = localStorage.getItem('tlu-theme'); if (t) document.documentElement.dataset.theme = t; } catch (_) { }
+boot();
+</script>
+</body>
+</html>

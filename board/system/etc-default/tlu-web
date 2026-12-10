@@ -1,0 +1,5 @@
+# /etc/default/tlu-web  —— 改端口/口令就改这里
+TLU_WEB_PORT=8080
+TLU_WEB_BIND=0.0.0.0
+# 留空 = 不校验；填了口令后浏览器要访问 http://IP:8080/?t=口令
+TLU_WEB_TOKEN=

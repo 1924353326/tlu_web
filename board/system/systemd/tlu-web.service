@@ -1,0 +1,16 @@
+[Unit]
+Description=TLU Web console (Python http.server on /opt/tlu-web)
+After=network.target tlu-dma.service
+Wants=tlu-dma.service
+
+[Service]
+Type=forking
+PIDFile=/var/run/tlu-web.pid
+ExecStart=/etc/init.d/tlu-web start
+ExecStop=/etc/init.d/tlu-web stop
+ExecReload=/etc/init.d/tlu-web restart
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
