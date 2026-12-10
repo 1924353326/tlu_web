@@ -5,6 +5,8 @@
 
 > 每一步都写了「期望」。**期望不对就别往下走**，先看 §9 故障速查——后面的步骤会掩盖前面的错。
 
+> **两条通用约定**（踩过）：① 本地路径一律用 `/`，如 `scp board/driver/tlu_dma_cyclic.c ...`——PowerShell 和 WSL/bash 都认；写成 `board\driver\...` 在 bash 里反斜杠是转义符，会被吃成 `boarddrivertlu_dma_cyclic.c`。② `scp` 不会建目录，目标目录要先 `mkdir -p`。
+
 ---
 
 ## 0. 先确认你有哪些东西
@@ -103,14 +105,36 @@ uname -v      # 期望: #1 SMP PREEMPT Thu Nov 12 07:11:42 UTC 2026
 
 仓库里只有驱动源码，`.ko` 必须在板子上编（内核版本要对上）。
 
+先在板子上建目录（`scp` 不会自动建目录）：
+
 ```sh
 # 板子上
 mkdir -p /root/tlu/driver
 ```
 
-```powershell
-# 电脑上（仓库根目录）
-scp board\driver\tlu_dma_cyclic.c board\driver\Makefile board\tlu-dma-probe root@192.168.1.50:/root/tlu/driver/
+传三个文件。**路径一律用正斜杠 `/`**——`scp` 在 Windows PowerShell 和 WSL/Linux bash 里都认；写成 `board\driver\...` 在 bash 里反斜杠是转义符，会被吃成 `boarddrivertlu_dma_cyclic.c`。
+
+```bash
+# 电脑上（仓库根目录；PowerShell 与 WSL/Linux 通用）
+scp board/driver/tlu_dma_cyclic.c board/driver/Makefile board/tlu-dma-probe root@192.168.1.50:/root/tlu/driver/
+```
+
+要连续输三次密码太烦，可以一条通道传完（bash）：
+
+```bash
+tar czf - -C board driver/tlu_dma_cyclic.c driver/Makefile tlu-dma-probe \
+  | ssh root@192.168.1.50 'mkdir -p /root/tlu/driver && tar xzf - -C /root/tlu/driver'
+```
+
+想彻底免密：`ssh-copy-id root@192.168.1.50`（输一次密码，之后 scp/ssh 都不再问）。
+
+传完核对（下面三个 md5 与本仓库一致才对）：
+
+```sh
+ssh root@192.168.1.50 'cd /root/tlu/driver && ls -l && md5sum *'
+# 3fe6cba3685a469caabf6ddcdf6b1b8d  tlu_dma_cyclic.c
+# 968ff173e7d33059828c69f68b31343c  Makefile
+# bc6918a7d87de03af6b1e9f4a67bb04f  tlu-dma-probe
 ```
 
 ```sh
@@ -154,13 +178,12 @@ cyclic DMA started: 2048 periods x 24576 bytes (49152 KB)
 mkdir -p /opt/tlu-web /home/root/ps-tlu
 ```
 
-```powershell
-# 电脑上（仓库根目录）——7 个文件缺一不可
-scp board\index.html board\tlu_web.py board\tlu_hw.py board\tlu_wr.py board\tlu_regmap.py `
-    board\regmap-tlu.json board\regmap-wr.json root@192.168.1.50:/opt/tlu-web/
+```bash
+# 电脑上（仓库根目录；PowerShell 与 bash 通用，路径用 /）
+scp board/index.html board/tlu_web.py board/tlu_hw.py board/tlu_wr.py board/tlu_regmap.py board/regmap-tlu.json board/regmap-wr.json root@192.168.1.50:/opt/tlu-web/
 
 # 板端辅助脚本（页面里「以太网直传」的自检/限速会用到）
-scp board\net-send.py board\rate-probe.py root@192.168.1.50:/home/root/ps-tlu/
+scp board/net-send.py board/rate-probe.py root@192.168.1.50:/home/root/ps-tlu/
 ```
 
 先手工试跑一次（占前台，Ctrl+C 退出）：
@@ -187,12 +210,12 @@ curl -s http://127.0.0.1:8080/api/net | head -c 200                 # 期望 JSO
 先把 4 个启动文件送到板子（注意 `etc-initd/tlu-dma` 与 `etc-default/tlu-dma` **同名**，
 传上去时必须改成本地不同的名字，否则会互相覆盖）：
 
-```powershell
-# 电脑上（仓库根目录）
-scp board\system\etc-initd\tlu-dma      root@192.168.1.50:/tmp/tlu-dma.init
-scp board\system\etc-initd\tlu-web      root@192.168.1.50:/tmp/tlu-web.init
-scp board\system\etc-default\tlu-dma    root@192.168.1.50:/tmp/tlu-dma.default
-scp board\system\etc-default\tlu-web    root@192.168.1.50:/tmp/tlu-web.default
+```bash
+# 电脑上（仓库根目录；路径用 /）
+scp board/system/etc-initd/tlu-dma      root@192.168.1.50:/tmp/tlu-dma.init
+scp board/system/etc-initd/tlu-web      root@192.168.1.50:/tmp/tlu-web.init
+scp board/system/etc-default/tlu-dma    root@192.168.1.50:/tmp/tlu-dma.default
+scp board/system/etc-default/tlu-web    root@192.168.1.50:/tmp/tlu-web.default
 ```
 
 ```sh
@@ -204,8 +227,8 @@ cp /tmp/tlu-web.default /etc/default/tlu-web
 chmod +x /etc/init.d/tlu-dma /etc/init.d/tlu-web
 ```
 
-> 只改前端也可以用电脑端一键脚本：`.\pc\tlu.ps1 deploy` 会把 `board\` 的 7 个运行文件同步到
-> `/opt/tlu-web` 并逐个校验 md5——但**启动脚本不归它管**，仍要按上面手工放。
+> 只改前端也可以用电脑端一键脚本 `pc/tlu.ps1 deploy`（PowerShell 写 `.\pc\tlu.ps1 deploy`，WSL/Linux 写 `pwsh -File pc/tlu.ps1 deploy`）——
+> 它会把 `board/` 的 7 个运行文件同步到 `/opt/tlu-web` 并逐个校验 md5，但**启动脚本不归它管**，仍要按上面手工放。
 
 `/etc/default/tlu-dma` 里必须把 **`TLU_DMA_DIR`** 改成本例的 `/root/tlu/driver`（放 `.ko` 的地方）：
 
