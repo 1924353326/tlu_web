@@ -150,7 +150,8 @@ cyclic DMA started: 2048 periods x 24576 bytes (49152 KB)
 ## 5. 装 Web 服务
 
 ```sh
-mkdir -p /opt/tlu-web
+# 板子上：先建目录（scp 不会自己建）
+mkdir -p /opt/tlu-web /home/root/ps-tlu
 ```
 
 ```powershell
@@ -183,17 +184,30 @@ curl -s http://127.0.0.1:8080/api/net | head -c 200                 # 期望 JSO
 
 ## 6. 装开机自启（二选一，别两边都装）
 
-先统一放好脚本和默认值：
+先把 4 个启动文件送到板子（注意 `etc-initd/tlu-dma` 与 `etc-default/tlu-dma` **同名**，
+传上去时必须改成本地不同的名字，否则会互相覆盖）：
+
+```powershell
+# 电脑上（仓库根目录）
+scp board\system\etc-initd\tlu-dma      root@192.168.1.50:/tmp/tlu-dma.init
+scp board\system\etc-initd\tlu-web      root@192.168.1.50:/tmp/tlu-web.init
+scp board\system\etc-default\tlu-dma    root@192.168.1.50:/tmp/tlu-dma.default
+scp board\system\etc-default\tlu-web    root@192.168.1.50:/tmp/tlu-web.default
+```
 
 ```sh
-cp board/system/etc-initd/tlu-dma   /etc/init.d/tlu-dma
-cp board/system/etc-initd/tlu-web   /etc/init.d/tlu-web
-cp board/system/etc-default/tlu-dma /etc/default/tlu-dma
-cp board/system/etc-default/tlu-web /etc/default/tlu-web
+# 板子上：放到最终位置
+cp /tmp/tlu-dma.init    /etc/init.d/tlu-dma
+cp /tmp/tlu-web.init    /etc/init.d/tlu-web
+cp /tmp/tlu-dma.default /etc/default/tlu-dma
+cp /tmp/tlu-web.default /etc/default/tlu-web
 chmod +x /etc/init.d/tlu-dma /etc/init.d/tlu-web
 ```
 
-改 `/etc/default/tlu-dma` 里的 **`TLU_DMA_DIR`**，指向你放 `.ko` 的目录（本例 `/root/tlu/driver`）：
+> 只改前端也可以用电脑端一键脚本：`.\pc\tlu.ps1 deploy` 会把 `board\` 的 7 个运行文件同步到
+> `/opt/tlu-web` 并逐个校验 md5——但**启动脚本不归它管**，仍要按上面手工放。
+
+`/etc/default/tlu-dma` 里必须把 **`TLU_DMA_DIR`** 改成本例的 `/root/tlu/driver`（放 `.ko` 的地方）：
 
 ```sh
 # /etc/default/tlu-dma
