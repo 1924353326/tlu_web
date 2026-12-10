@@ -46,6 +46,9 @@ bash board/install.sh       # 可选：--no-driver / --no-autostart / --force / 
 | `docs/DMA环深上限-255与内核补丁.md` | 环深为什么卡 255、怎么重编内核 |
 | `DEPLOY.md` | 手动分步部署清单（想一步步来、或一键脚本报错时对照） |
 
+> **每个目录下都有一份 `README.md`**：这个目录是干什么的、每个文件的作用、以及在那个目录里能直接复制执行的命令。
+> 从 `board/README.md` 开始看，顺着往下点就到对应的子目录（`board/dac`、`board/driver`、`board/kernel`、`board/system/*`、`pc`、`tools`、`docs`）。
+
 ## 装好之后（板子已运行）
 
 ```powershell
