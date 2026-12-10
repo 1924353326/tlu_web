@@ -249,3 +249,47 @@ function Send-BoardFile {
     }
 }
 
+
+
+function Get-TluTargets {
+    <#
+        config.json may list several boards:
+            "boards": [ { "name": "...", "ip": "...", "serialPort": "COM7" }, ... ]
+        Missing per-board fields fall back to the "board" object (webPort,
+        sshUser, sshPass, serialBaud, serialPort). When "boards" is absent the
+        single "board" object is used, so old configs keep working.
+    #>
+    param($Config)
+
+    $def = $Config.board
+    $src = @()
+    if ($Config.boards -and @($Config.boards).Count -gt 0) { $src = @($Config.boards) }
+    elseif ($def -and $def.ip) { $src = @($def) }
+
+    $out = @()
+    $i = 0
+    foreach ($b in $src) {
+        $i++
+        if (-not $b.ip) { continue }
+        $name = if ($b.name) { [string]$b.name } else { 'board' + $i }
+        $port = if ($b.webPort) { [int]$b.webPort } else { [int]$def.webPort }
+        $user = if ($b.sshUser) { [string]$b.sshUser } else { [string]$def.sshUser }
+        $pass = if ($b.sshPass) { [string]$b.sshPass } else { [string]$def.sshPass }
+        $ser  = if ($b.serialPort) { [string]$b.serialPort } else { [string]$def.serialPort }
+        $baud = if ($b.serialBaud) { [int]$b.serialBaud } else { [int]$def.serialBaud }
+        if (-not $baud) { $baud = 115200 }
+        if (-not $port) { $port = 8080 }
+        $out += [pscustomobject]@{
+            Index      = $i
+            Name       = $name
+            Ip         = [string]$b.ip
+            WebPort    = $port
+            SshUser    = $user
+            SshPass    = $pass
+            SerialPort = $ser
+            SerialBaud = $baud
+            Label      = ('#' + $i + ' ' + $name + ' ' + $b.ip + ':' + $port)
+        }
+    }
+    return $out
+}

@@ -27,7 +27,9 @@ param(
     [string]$Bind = '127.0.0.1',
     [int]$WebPort = 0,
     [string]$ComPort = '',
-    [string]$BoardIp = ''
+    [string]$BoardIp = '',
+    [string]$Board = '',
+    [switch]$All
 )
 
 . (Join-Path $PSScriptRoot '_tlu-common.ps1')
@@ -35,16 +37,62 @@ param(
 $root = Get-TluRoot
 $cfg = Get-TluConfig
 
-$boardIp    = if ($BoardIp) { $BoardIp } else { $cfg.board.ip }
-$boardPort  = [int]$cfg.board.webPort
-$serialPort = if ($ComPort) { $ComPort } else { $cfg.board.serialPort }
-$serialBaud = [int]$cfg.board.serialBaud
+# --- targets ---------------------------------------------------------------
+# config.json may list several boards under "boards". Single-board commands use
+# one target (default: the first entry); doctor / deploy cover every entry
+# unless -Board / -BoardIp selects a subset.
+$targets = @(Get-TluTargets $cfg)
+if ($targets.Count -eq 0) { throw 'config.json: neither "boards" nor "board" is configured' }
+
+if ($BoardIp) {
+    $sel = @($targets | Where-Object { $_.Ip -eq $BoardIp })
+    if ($sel.Count -eq 0) {
+        $sel = @([pscustomobject]@{
+            Index = 0; Name = 'cli'; Ip = $BoardIp; WebPort = [int]$cfg.board.webPort
+            SshUser = $cfg.board.sshUser; SshPass = $cfg.board.sshPass
+            SerialPort = $ComPort; SerialBaud = [int]$cfg.board.serialBaud
+            Label = ('#cli ' + $BoardIp)
+        })
+    }
+} elseif ($All -or $Board -eq 'all') {
+    $sel = $targets
+} elseif ($Board) {
+    $sel = @($targets | Where-Object {
+        $_.Name -eq $Board -or $_.Ip -eq $Board -or ([string]$_.Index) -eq $Board
+    })
+    if ($sel.Count -eq 0) {
+        $known = ($targets | ForEach-Object { $_.Label }) -join '; '
+        throw ('no board matches -Board ' + $Board + '  (known: ' + $known + ')')
+    }
+} else {
+    # doctor / deploy cover every configured board; other commands act on the first one
+    $multi = ($Action.ToLower() -eq 'doctor') -or ($Action.ToLower() -eq 'deploy')
+    if ($multi) { $sel = $targets } else { $sel = @($targets[0]) }
+}
+
+$boardIp    = $sel[0].Ip
+$boardPort  = [int]$sel[0].WebPort
+$serialPort = if ($ComPort) { $ComPort } else { $sel[0].SerialPort }
+$serialBaud = [int]$sel[0].SerialBaud
+$boardUser  = $sel[0].SshUser
+$boardPass  = $sel[0].SshPass
 $pcPort     = if ($Port) { $Port } else { [int]$cfg.pc.netPort }
 $streamSecs = if ($Seconds) { $Seconds } else { [int]$cfg.stream.seconds }
 $skip       = [int]$cfg.stream.skip
 
 $outDir = if ($Out) { $Out } else { Join-Path $root $cfg.pc.outDir }
 
+$baseUrl = 'http://' + $boardIp + ':' + $boardPort
+
+function Use-Board {
+    param($Target)
+    $script:boardIp    = $Target.Ip
+    $script:boardPort  = [int]$Target.WebPort
+    $script:serialPort = if ($ComPort) { $ComPort } else { $Target.SerialPort }
+    $script:boardUser  = $Target.SshUser
+    $script:boardPass  = $Target.SshPass
+    $script:baseUrl    = 'http://' + $Target.Ip + ':' + $Target.WebPort
+}
 $baseUrl = 'http://' + $boardIp + ':' + $boardPort
 
 function Get-PcIpForBoard {
@@ -55,7 +103,7 @@ function Get-PcIpForBoard {
     return ($(Get-AllLocalIpv4) | Select-Object -First 1)
 }
 
-function Invoke-Doctor {
+function Invoke-DoctorHost {
     Write-Step '--- 1. python ---'
     $py = Get-Command python -ErrorAction SilentlyContinue
     if ($py) {
@@ -70,7 +118,19 @@ function Invoke-Doctor {
     $pcIp = Get-PcIpForBoard
     Write-Host ('  -> will advertise ' + $pcIp + ' to the board') -ForegroundColor DarkGray
 
-    Write-Step ('--- 3. board ' + $boardIp + ':' + $boardPort + ' ---')
+    Write-Step '--- 5. files ---'
+    foreach ($p in @('board\index.html', 'board\tlu_web.py', 'board\tlu_hw.py', 'board\tlu_regmap.py', 'board\tlu_wr.py', 'board\regmap-tlu.json', 'board\regmap-wr.json')) {
+        $f = Join-Path $root $p
+        if (Test-Path $f) { Write-Ok $p } else { Write-Err ('missing ' + $p) }
+    }
+}
+
+function Invoke-DoctorBoard {
+    param($Target, [int]$Pos, [int]$Total)
+
+    Use-Board $Target
+    Write-Step ('--- 3.' + $Pos + ' board ' + $Pos + '/' + $Total + ': ' + $Target.Label + ' ---')
+
     if (Test-BoardReachable -Ip $boardIp -Port $boardPort) {
         Write-Ok 'reachable'
         try {
@@ -82,6 +142,10 @@ function Invoke-Doctor {
             } else {
                 Write-Warn 'dma ring not available (module not loaded?)'
             }
+            try {
+                $m = Invoke-BoardApi -BaseUrl $baseUrl -Path '/api/meta' -TimeoutSec 6
+                if ($m.host) { Write-Ok ('meta ' + $m.version + '  host ' + $m.host) }
+            } catch { }
             $h = $null
             try { $h = Invoke-BoardApi -BaseUrl $baseUrl -Path '/api/hw' -TimeoutSec 6 } catch { }
             if ($h -and $h.has_module) { Write-Ok 'tlu_dma_cyclic loaded' }
@@ -90,27 +154,39 @@ function Invoke-Doctor {
         }
     } else {
         Write-Err 'unreachable (check cable, board IP, and that tlu-web is running)'
+        $script:doctorFails++
     }
 
-    Write-Step '--- 4. serial ---'
-    $ports = Get-ComPorts
-    Write-Host ('  ports: ' + (($ports -join ', '))) -ForegroundColor DarkGray
-    if (Test-ComPort -Name $serialPort) {
-        Write-Ok ($serialPort + ' present (configured)')
-    } else {
-        Write-Warn ($serialPort + ' not found; edit config.json -> board.serialPort')
+    if ($Target.SerialPort) {
+        if (Test-ComPort -Name $Target.SerialPort) {
+            Write-Ok ($Target.SerialPort + ' present (serial fallback)')
+        } else {
+            Write-Warn ($Target.SerialPort + ' not found (no serial fallback for this board)')
+        }
     }
+}
 
-    Write-Step '--- 5. files ---'
-    foreach ($p in @('board\index.html', 'board\tlu_web.py', 'board\tlu_hw.py', 'board\tlu_regmap.py', 'board\tlu_wr.py', 'board\regmap-tlu.json', 'board\regmap-wr.json')) {
-        $f = Join-Path $root $p
-        if (Test-Path $f) { Write-Ok $p } else { Write-Err ('missing ' + $p) }
+function Invoke-DoctorAll {
+    $script:doctorFails = 0
+    Invoke-DoctorHost
+    $i = 0
+    foreach ($t in $sel) { $i++; Invoke-DoctorBoard $t $i @($sel).Count }
+
+    Write-Step ('--- summary: ' + @($sel).Count + ' board(s) ---')
+    foreach ($t in $sel) { Write-Host ('  ' + $t.Label) }
+    if ($script:doctorFails -gt 0) {
+        Write-Err (([string]$script:doctorFails) + ' board(s) unreachable')
+        exit 1
     }
+    Write-Ok ('all ' + @($sel).Count + ' board(s) reachable')
 }
 
 function Invoke-Info {
     Write-Host ('root      : ' + $root)
     Write-Host ('config    : ' + (Join-Path $root 'config.json'))
+    Write-Host ('boards    : ' + @($targets).Count)
+    foreach ($t in $targets) { Write-Host ('            ' + $t.Label + '   serial ' + $t.SerialPort) }
+    Write-Host ('selected  : ' + (($sel | ForEach-Object { $_.Label }) -join ', '))
     Write-Host ('board     : ' + $boardIp + ':' + $boardPort)
     Write-Host ('serial    : ' + $serialPort + ' @' + $serialBaud)
     Write-Host ('pc ip     : ' + (Get-PcIpForBoard))
@@ -118,7 +194,6 @@ function Invoke-Info {
     Write-Host ('out dir   : ' + $outDir)
     Write-Host ('stream    : ' + $streamSecs + ' s, skip=' + $skip)
 }
-
 function Invoke-Serve {
     $p = if ($WebPort) { $WebPort } else { 8080 }
     $script = Join-Path $root 'board\tlu_web.py'
@@ -127,7 +202,10 @@ function Invoke-Serve {
     & python $script --sim -b $Bind -p $p
 }
 
-function Invoke-Deploy {
+function Invoke-DeployOne {
+    $script:deployOk = $false
+    $transferred = $false
+
     # Push board\ payload to /opt/tlu-web and restart the service.
     # Preferred path: scp over ssh (password auth via askpass).
     # Fallback: the serial console, which needs board.serialPort to exist.
@@ -137,13 +215,13 @@ function Invoke-Deploy {
         if (-not (Test-Path (Join-Path $boardDir $f))) { throw ('missing board\' + $f) }
     }
 
-    $hasSsh = Test-BoardSsh -Ip $boardIp -User $cfg.board.sshUser -Password $cfg.board.sshPass
+    $hasSsh = Test-BoardSsh -Ip $boardIp -User $boardUser -Password $boardPass
     if ($hasSsh) {
         Write-Step '[1/4] uploading the web app over scp'
         foreach ($f in $files) {
             Send-BoardFile -Ip $boardIp -LocalPath (Join-Path $boardDir $f) `
                 -RemotePath ('/tmp/' + $f + '.new') `
-                -User $cfg.board.sshUser -Password $cfg.board.sshPass
+                -User $boardUser -Password $boardPass
             Write-Ok $f
         }
 
@@ -172,26 +250,30 @@ function Invoke-Deploy {
             'echo DEPLOY_DONE'
         ) -join "`n"
         $outTxt = Invoke-BoardSsh -Ip $boardIp -Command $remote `
-            -User $cfg.board.sshUser -Password $cfg.board.sshPass -TimeoutSec 180
-        $outTxt -split "`n" | Where-Object { $_ -match 'DEPLOY_OK|EMPTY|^[0-9a-f]{32}|DEPLOY_DONE' } |
+            -User $boardUser -Password $boardPass -TimeoutSec 180
+        if ($outTxt -match 'DEPLOY_OK') { $transferred = $true }
+        $outTxt -split "`n" | Where-Object { $_ -match '^\s*(DEPLOY_OK|DEPLOY_DONE|EMPTY\s.*|[0-9a-f]{32}\s.*)$' } |
             ForEach-Object { Write-Host ('  ' + $_.Trim()) }
         if ($outTxt -notmatch 'DEPLOY_OK') { Write-Err 'deploy did not report DEPLOY_OK' }
 
         Write-Step '[3/4] uploading board-side helper scripts'
         # net-send.py / rate-probe.py live under /home/root/ps-tlu, not /opt/tlu-web.
+        Invoke-BoardSsh -Ip $boardIp -Command 'mkdir -p /home/root/ps-tlu/dma_sg_mode /home/root/ps-tlu/tlu_reg_demo && echo MKDIR_OK' `
+            -User $boardUser -Password $boardPass -TimeoutSec 30 | Out-Null
         $aux = @(
             @{ Local = 'net-send.py';   Remote = '/home/root/ps-tlu/net-send.py' },
             @{ Local = 'rate-probe.py'; Remote = '/home/root/ps-tlu/rate-probe.py' },
-            @{ Local = 'tlu-dma-probe'; Remote = '/home/root/ps-tlu/dma_sg_mode/tlu-dma-probe' }
+            @{ Local = 'tlu-dma-probe'; Remote = '/home/root/ps-tlu/dma_sg_mode/tlu-dma-probe' },
+            @{ Local = 'dac\tlu_regtool'; Remote = '/home/root/ps-tlu/tlu_reg_demo/tlu_regtool' }
         )
         foreach ($a in $aux) {
             $lp = Join-Path $boardDir $a.Local
             if (-not (Test-Path $lp)) { Write-Warn ('missing board\' + $a.Local); continue }
             try {
                 Send-BoardFile -Ip $boardIp -LocalPath $lp -RemotePath ($a.Remote + '.new') `
-                    -User $cfg.board.sshUser -Password $cfg.board.sshPass
+                    -User $boardUser -Password $boardPass
                 Invoke-BoardSsh -Ip $boardIp -Command ('mv -f ' + $a.Remote + '.new ' + $a.Remote + ' && chmod 755 ' + $a.Remote + ' && echo AUX_OK ' + $a.Local) `
-                    -User $cfg.board.sshUser -Password $cfg.board.sshPass -TimeoutSec 60 | Out-Null
+                    -User $boardUser -Password $boardPass -TimeoutSec 60 | Out-Null
                 Write-Ok $a.Local
             } catch {
                 Write-Warn ($a.Local + ': ' + $_.Exception.Message)
@@ -254,6 +336,7 @@ function Invoke-Deploy {
             $ser = Join-Path $PSScriptRoot 'serial-login-run.ps1'
             $outTxt = & powershell -NoProfile -ExecutionPolicy Bypass -File $ser `
                 -Port $serialPort -Baud $serialBaud -CmdFile $tmp -WaitMs 1600 -MaxWaitSec 90 2>&1
+            if (($outTxt -join "`n") -match 'DEPLOY_OK') { $transferred = $true }
             $outTxt | Select-String -Pattern 'DEPLOY_OK|DEPLOY_FAIL|^[0-9a-f]{32}|DEPLOY_DONE' |
                 ForEach-Object { Write-Host ('  ' + $_.Line) }
             Remove-Item $tmp -Force -ErrorAction SilentlyContinue
@@ -265,12 +348,73 @@ function Invoke-Deploy {
 
     Write-Step '[4/4] verifying'
     Start-Sleep -Seconds 2
+
+    $boardsOk = $true
     if (Test-BoardReachable -Ip $boardIp -Port $boardPort) {
         $m = Invoke-BoardApi -BaseUrl $baseUrl -Path '/api/meta' -TimeoutSec 8
         Write-Ok ('board answering, meta version = ' + $m.version)
     } else {
         Write-Err 'board did not come back after restart'
+        $boardsOk = $false
     }
+
+    $remote = @{}
+    foreach ($ln in ((($outTxt -join "`n") -split "`n"))) {
+        if ($ln -match '^([0-9a-f]{32})\s+\*?(.+?)\s*$') { $remote[$Matches[2]] = $Matches[1] }
+    }
+    $bad = 0
+    foreach ($f in $files) {
+        $l = (Get-FileHash -Algorithm MD5 -Path (Join-Path $boardDir $f)).Hash.ToLower()
+        if (-not $remote.ContainsKey($f)) { Write-Err ($f + ': the board returned no md5'); $bad++; continue }
+        if ($remote[$f] -ne $l) { Write-Err ($f + ': local ' + $l + ' != board ' + $remote[$f]); $bad++ }
+    }
+    if ($bad -eq 0 -and $remote.Count -gt 0) {
+        Write-Ok ('md5 identical on the board (' + $files.Count + ' files)')
+    } elseif ($remote.Count -eq 0) {
+        Write-Warn 'no md5 line parsed - cannot verify the board copy'
+    }
+
+    $unverified = ($remote.Count -eq 0)
+    if (-not $transferred) { Write-Err 'the board never reported DEPLOY_OK' }
+    $script:deployOk = ($boardsOk -and $transferred -and (($bad -eq 0) -or $unverified))
+}
+
+function Invoke-DeployAll {
+    $script:deployOk = $false
+    $total = @($sel).Count
+
+    if ($total -eq 1) {
+        Use-Board $sel[0]
+        Invoke-DeployOne | Out-Null
+        if ($script:deployOk) { Write-Ok ('deploy ok: ' + $sel[0].Label) }
+        else { Write-Err ('deploy FAILED: ' + $sel[0].Label); exit 1 }
+        return
+    }
+
+    $results = @()
+    $fails = 0
+    $i = 0
+    foreach ($t in $sel) {
+        $i++
+        Use-Board $t
+        Write-Step ('=== deploy ' + $i + '/' + $total + ': ' + $t.Label + ' ===')
+        $script:deployOk = $false
+        try { Invoke-DeployOne | Out-Null } catch { Write-Err $_.Exception.Message }
+        $ok = [bool]$script:deployOk
+        $results += [pscustomobject]@{ Label = $t.Label; Ok = $ok }
+        if (-not $ok) { $fails++ }
+        Write-Host ''
+    }
+
+    Write-Step '=== deploy summary ==='
+    foreach ($r in $results) {
+        if ($r.Ok) { Write-Ok $r.Label } else { Write-Err $r.Label }
+    }
+    if ($fails -gt 0) {
+        Write-Err (([string]$fails) + ' of ' + $total + ' board(s) failed')
+        exit 1
+    }
+    Write-Ok ('all ' + $total + ' board(s) updated and verified')
 }
 
 function Invoke-Capture {
@@ -384,10 +528,10 @@ function Invoke-Decode {
 }
 
 switch ($Action.ToLower()) {
-    'doctor'  { Invoke-Doctor }
+    'doctor'  { Invoke-DoctorAll }
     'info'    { Invoke-Info }
     'serve'   { Invoke-Serve }
-    'deploy'  { Invoke-Deploy }
+    'deploy'  { Invoke-DeployAll }
     'init'    { Invoke-Init }
     'capture' { Invoke-Capture }
     'decode'  { Invoke-Decode }

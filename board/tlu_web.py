@@ -391,7 +391,9 @@ class Handler(BaseHTTPRequestHandler):
             if not dac:
                 self._json({"ok": False, "error": "tlu_hw 未加载"}, 503)
             else:
-                self._json({"ok": True, "found": dac.scan()})
+                be = dac.backend()
+                self._json({"ok": True, "found": dac.scan(), "backend": be,
+                            "scan_supported": be != "regtool"})
         elif u.path == "/api/capture":
             self._json(self._capture_state())
         elif u.path == "/api/net":

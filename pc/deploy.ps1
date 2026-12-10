@@ -20,17 +20,23 @@
     .\pc\deploy.ps1
 .EXAMPLE
     .\pc\deploy.ps1 -BoardIp 192.168.1.51
+    .\pc\deploy.ps1 -Board 2            # index from config.json boards[]
+    .\pc\deploy.ps1 -Board all          # same as no argument
 #>
 param(
-    [string]$BoardIp = ''
+    [string]$BoardIp = '',
+    [string]$Board = ''
 )
 
 $ErrorActionPreference = 'Stop'
 $tlu = Join-Path $PSScriptRoot 'tlu.ps1'
 if (-not (Test-Path $tlu)) { throw ("missing " + $tlu) }
 
-$fwd = @('deploy')
-if ($BoardIp) { $fwd += @('-BoardIp', $BoardIp) }
+# Hashtable splat: keeps the values on the *named* parameters.
+# (An array splat would pass '-Board' and '2' as positional arguments.)
+$fwd = @{}
+if ($BoardIp) { $fwd['BoardIp'] = $BoardIp }
+if ($Board) { $fwd['Board'] = $Board }
 
-& $tlu @fwd
+& $tlu 'deploy' @fwd
 exit $LASTEXITCODE

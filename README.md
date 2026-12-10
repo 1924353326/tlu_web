@@ -54,7 +54,10 @@ bash board/install.sh       # 可选：--no-driver / --no-autostart / --force / 
 .\pc\tlu.ps1 capture -Seconds 30   # 推流到本机 captures\ 并解包
 ```
 
-浏览器直接开 `http://192.168.1.50:8080/`（地址改 `config.json`）。
+浏览器直接开 `http://192.168.1.50:8080/`（板子 IP 变了改 `config.json` 的 `boards` 里对应那条，详见 `docs/使用手册.md` §8.1）。
+
+**两块板子一起推**：`config.json` 的 `boards` 里列两条就行 —— `deploy` / `doctor` 默认对清单里每一块都做，
+每块单独回 `DEPLOY_OK` + 核对 md5 才算成功（详见手册 §8.3）。只推一块：`-Board 2`。
 
 ## 两条必须知道的语义
 

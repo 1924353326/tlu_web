@@ -13,10 +13,11 @@
 
 | 东西 | 说明 | 在哪里改 |
 |---|---|---|
-| 板子 IP | 默认 `192.168.1.50` | `config.json` → `board.ip` |
-| 电脑 IP | 默认 `192.168.1.10`（和板子同网段） | `config.json` → `pc.ip` |
+| 板子 IP | 默认 `192.168.1.50` | `config.json` → `boards[].ip`（**唯一要改的地方**，见手册 §8.1） |
+| 几块板子 | 默认清单里只有一块 | `config.json` → `boards` 加一条；`deploy`/`doctor` 会对每一条都做（见手册 §8.3） |
+| 电脑 IP | 默认 `192.168.1.10`（和板子同网段） | `config.json` → `pc.ip`（板子回连用，不是板子 IP） |
 | 串口 | 板子的调试串口（115200 8N1） | `config.json` → `board.serialPort` |
-| 板子账号 | 默认 `root` / `root` | `config.json` → `board.sshUser/sshPass` |
+| 板子账号 | 默认 `root` / `root` | `config.json` → `board.sshUser/sshPass`；每块板可单独写 `boards[].sshUser/sshPass` |
 | 电脑 Python | 3.8+，且 `python` 在 PATH 里 | `python --version` |
 
 板端只需要 **Python 3.5+ 标准库**，不需要 pip 装任何东西。

@@ -113,6 +113,24 @@ for f in net-send.py rate-probe.py; do
     chmod 755 "$AUX_DIR/$f"
     ok "$AUX_DIR/$f"
 done
+# 阈值 DAC 工具：网页写阈值优先走它（native 逐字节写 AXI IIC 会 TX underrun）
+if [ -f "$SRC/dac/tlu_regtool" ]; then
+    DAC_DIR="$AUX_DIR/tlu_reg_demo"
+    mkdir -p "$DAC_DIR"
+    cp -f "$SRC/dac/tlu_regtool" "$DAC_DIR/tlu_regtool" || die "拷 tlu_regtool 失败"
+    chmod 755 "$DAC_DIR/tlu_regtool"
+    if [ -f "$SRC/dac/tlu_regtool.c" ]; then
+        cp -f "$SRC/dac/tlu_regtool.c" "$DAC_DIR/tlu_regtool.c"
+        chmod 644 "$DAC_DIR/tlu_regtool.c"
+    fi
+    if [ -f "$SRC/dac/iic_dac_linux.h" ]; then
+        cp -f "$SRC/dac/iic_dac_linux.h" "$DAC_DIR/iic_dac_linux.h"
+        chmod 644 "$DAC_DIR/iic_dac_linux.h"
+    fi
+    ok "$DAC_DIR/tlu_regtool（阈值 DAC）"
+else
+    warn "缺 board/dac/tlu_regtool：网页写阈值会退化到 native，会失败"
+fi
 if [ "$DO_DRIVER" = "1" ] && [ -f "$SRC/tlu-dma-probe" ]; then
     cp -f "$SRC/tlu-dma-probe" "$DRV_DIR/tlu-dma-probe"
     chmod 755 "$DRV_DIR/tlu-dma-probe"

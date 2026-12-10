@@ -2553,7 +2553,8 @@ $('#bThrScan').onclick = async () => {
   try {
     const j = await api('thr/scan');
     const f = j.found || [];
-    if (f.length) { toast('找到 ' + f.length + ' 个器件：' + f.map(x => '0x' + x.toString(16)).join(' '), 'ok'); log('I2C 扫描命中 ' + f.map(x => '0x' + x.toString(16)).join(', '), 'ok'); }
+    if (j.scan_supported === false) { toast('当前走 tlu_regtool，它只能写不能扫；用「全部写入」验证 DAC 是否正常', 'warn'); log('总线扫描不可用（backend=' + (j.backend || '?') + '）：tlu_regtool 不支持读；写入成功即代表 DAC 正常', 'warn'); }
+    else if (f.length) { toast('找到 ' + f.length + ' 个器件：' + f.map(x => '0x' + x.toString(16)).join(' '), 'ok'); log('I2C 扫描命中 ' + f.map(x => '0x' + x.toString(16)).join(', '), 'ok'); }
     else { toast('总线上没有任何器件应答（DAC 没供电/没插？）', 'err'); log('I2C 扫描 0x08~0x77 无应答', 'err'); }
   } catch (e) { toast('扫描失败：' + e.message, 'err'); }
 };

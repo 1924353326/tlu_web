@@ -19,14 +19,20 @@
     .\pc\doctor.ps1
 .EXAMPLE
     .\pc\doctor.ps1 -BoardIp 192.168.1.51
+    .\pc\doctor.ps1 -Board 2
 #>
 param(
-    [string]$BoardIp = ''
+    [string]$BoardIp = '',
+    [string]$Board = ''
 )
 
 $ErrorActionPreference = 'Stop'
 $tlu = Join-Path $PSScriptRoot 'tlu.ps1'
 if (-not (Test-Path $tlu)) { throw ("missing " + $tlu) }
 
-if ($BoardIp) { & $tlu 'doctor' -BoardIp $BoardIp } else { & $tlu 'doctor' }
+# Hashtable splat: keeps the values on the *named* parameters.
+$fwd = @{}
+if ($BoardIp) { $fwd['BoardIp'] = $BoardIp }
+if ($Board) { $fwd['Board'] = $Board }
+& $tlu 'doctor' @fwd
 exit $LASTEXITCODE

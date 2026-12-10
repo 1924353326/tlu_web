@@ -1,7 +1,23 @@
 {
-  "_comment": "TLU 控制台配置。换电脑、换板子、换网络都只改这一个文件。",
-
+  "_comment": "TLU 控制台配置。换电脑、换板子、换网络都只改这一个文件。boards 是板子清单（deploy / doctor 默认对清单里每一块板子都做）；board 只是缺省值（webPort / sshUser / serialBaud），board.ip 仅在 boards 为空时兜底。",
+  "boards": [
+    {
+      "name": "wr-tlu-sd1",
+      "ip": "192.168.1.50",
+      "serialPort": "COM7",
+      "sshUser": "root",
+      "sshPass": "centos"
+    },
+    {
+      "name": "wr-tlu-sd2",
+      "ip": "192.168.1.51",
+      "serialPort": "COM9",
+      "sshUser": "root",
+      "sshPass": "root"
+    }
+  ],
   "board": {
+    "_note": "缺省值；board.ip 只在 boards 为空时使用",
     "ip": "192.168.1.50",
     "webPort": 8080,
     "sshUser": "root",
@@ -9,13 +25,11 @@
     "serialPort": "COM7",
     "serialBaud": 115200
   },
-
   "pc": {
     "ip": "192.168.1.10",
     "netPort": 5001,
     "outDir": "captures"
   },
-
   "stream": {
     "seconds": 30,
     "skip": 0,
