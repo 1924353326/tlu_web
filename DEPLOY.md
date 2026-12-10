@@ -196,9 +196,21 @@ python3 tlu_web.py --port 8080
 **期望**：打印 `serving on 0.0.0.0:8080`，且不报 `ImportError`。
 
 ```sh
-# 另一个串口/window
+# ★ 这一段在【板子上】跑（串口里，或 ssh 进去）。127.0.0.1 指的是板子自己。
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8080/     # 期望 200
 curl -s http://127.0.0.1:8080/api/net | head -c 200                 # 期望 JSON，dma.ok=true
+```
+
+**在电脑上验证要用板子 IP，不是 127.0.0.1**（否则问的是你自己电脑的 8080 端口）：
+
+```bat
+:: Windows cmd.exe：用双引号，-o 写 NUL
+curl -s -o NUL -w "%{http_code}\n" http://192.168.1.50:8080/
+```
+
+```bash
+# WSL / Linux
+curl -s -o /dev/null -w '%{http_code}\n' http://192.168.1.50:8080/
 ```
 
 浏览器打开 `http://192.168.1.50:8080/`：仪表盘应当每秒刷新，顶部有 `HM / PLL / CLK / TAI` 四个胶囊。
