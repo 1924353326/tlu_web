@@ -464,7 +464,7 @@ footer .sp{flex:1}
         <div class="b" style="padding-top:0">
           <div class="note">在电脑上先跑这个，再点「开始直传」：</div>
           <pre class="cmd" id="netCmd" style="margin:8px 0 0;white-space:pre-wrap;word-break:break-all"></pre>
-          <div class="acts" style="margin-top:8px"><button class="sm" id="bNetCopy">复制命令</button></div>
+          <div class="acts" style="margin-top:8px"><button class="sm" id="bNetCopy" data-copybtn="1">复制命令</button></div>
         </div>
       </div></div>
   </div>
@@ -834,6 +834,48 @@ function toast(msg, cls) {
   setTimeout(() => { d.style.opacity = '0'; d.style.transform = 'translateX(12px)'; d.style.transition = '.3s'; }, 2600);
   setTimeout(() => d.remove(), 3000);
 }
+/* 复制到剪贴板。http://局域网 IP 属于“不安全上下文”，navigator.clipboard 根本不存在，
+   所以先用隐藏 textarea + execCommand(copy)；都不行就把文字选中，让用户按 Ctrl+C。 */
+function legacyCopy(text, done) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.setAttribute('readonly', '');
+  ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+  document.body.appendChild(ta);
+  ta.select();
+  try { ta.setSelectionRange(0, text.length); } catch (e) { }
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+  document.body.removeChild(ta);
+  if (ok) { done(); return; }
+  const pre = document.getElementById('netCmd');
+  if (pre) {
+    const r = document.createRange();
+    r.selectNodeContents(pre);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(r);
+  }
+  toast('已选中，按 Ctrl+C 复制', 'info');
+}
+function copyText(text, okMsg) {
+  const done = () => {
+    toast(okMsg || '已复制', 'ok');
+    const b = document.querySelector('[data-copybtn]');
+    if (b && !b.__flashing) {
+      b.__flashing = true;
+      const keep = b.textContent;
+      b.textContent = '已复制 ✓';
+      setTimeout(() => { b.textContent = keep; b.__flashing = false; }, 1200);
+    }
+  };
+  if (window.isSecureContext && navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done, () => legacyCopy(text, done));
+    return;
+  }
+  legacyCopy(text, done);
+}
+
 function log(msg, cls) {
   S.logs.unshift({ t: nowStr(), msg: msg, cls: cls || '' });
   if (S.logs.length > 400) S.logs.pop();
@@ -2012,11 +2054,7 @@ function buildNet() {
   };
   $('#bNetStart').onclick = netStart;
   $('#bNetStop').onclick = netStop;
-  $('#bNetCopy').onclick = () => {
-    const t = $('#netCmd').textContent;
-    if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => toast('已复制', 'ok'), () => toast('复制失败', 'err'));
-    else toast('浏览器不支持剪贴板，手动选中复制', 'info');
-  };
+  $('#bNetCopy').onclick = () => copyText(($('#netCmd').textContent || '').trim(), '命令已复制');
 }
 
 /* ================= .bin 解包 / 断号检查（纯前端） ================= */
