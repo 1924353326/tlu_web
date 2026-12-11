@@ -341,7 +341,9 @@ class Handler(BaseHTTPRequestHandler):
                 n = 300
             self._json(self.server.tlu.history(n))
         elif u.path == "/api/meta":
-            self._json({"cfg_names": CFG_NAMES,
+            # client_ip = 发起请求的浏览器那台机器的地址；页面用它当「电脑 IP」默认值
+            self._json({"client_ip": self.client_address[0],
+                        "cfg_names": CFG_NAMES,
                         "sts_names": STS_NAMES,
                         "cfg_doc": CFG_DOC,
                         "sts_doc": STS_DOC,

@@ -144,6 +144,7 @@ input.num,input.txt,select{background:var(--panel2);border:1px solid var(--line2
 input.num:focus,input.txt:focus,select:focus{outline:2px solid var(--acc-soft);border-color:var(--acc)}
 input[type=range]{width:100%;accent-color:var(--acc)}
 .field{display:grid;grid-template-columns:1fr 110px;gap:10px;align-items:center;margin-bottom:9px}
+.field.wide{grid-template-columns:1fr 160px}
 .field>label{font-size:12.5px;color:var(--sub)}
 .hint{grid-column:1/-1;font-size:11px;color:var(--dim);margin-top:-4px}
 .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:11px}
@@ -425,16 +426,16 @@ footer .sp{flex:1}
   <div class="grid2b">
     <div class="card"><div class="h">推流设置<span class="tagm" id="netState">—</span></div>
       <div class="b">
-        <div class="field"><label>电脑 IP</label><input class="num" id="netHost" value="192.168.1.10" style="width:150px">
-          <div class="hint">运行 <code>net-recv.py</code> 的那台机器，板子要能 ping 通</div></div>
+        <div class="field wide"><label>电脑 IP</label><input class="num" id="netHost" value="192.168.1.10">
+          <div class="hint">运行 <code>pc\net-recv.py</code> 的那台机器，板子要能 ping 通</div></div>
         <div class="field"><label>端口</label><input class="num" id="netPort" value="5001" style="width:90px">
           <div class="hint">默认 5001，与接收端 <code>--port</code> 一致</div></div>
         <div class="field"><label>时长</label><input class="num" id="netSecs" value="30" style="width:90px">
           <div class="hint">秒；到点自动停，也可随时点「停止」</div></div>
         <div class="field"><label>起始跳过</label><input class="num" id="netSkip" value="0" style="width:90px">
           <div class="hint">丢掉最前面 N 个周期（环里可能是旧数据）</div></div>
-        <div class="field"><label>保存到电脑</label><input class="num" id="netOut" style="width:100%" value=".\artifacts-wr-tlu\net\run.bin">
-          <div class="hint">接收端写文件的路径（<b>电脑本地</b>，不是板子）。以 <code>\</code> 或 <code>/</code> 结尾表示"给个目录"，会自动补 <code>net-年月日-时分秒.bin</code>；留空用默认目录。改完会自动记在浏览器里。</div>
+        <div class="field"><label>保存到电脑</label><input class="num" id="netOut" style="width:100%" value=".\captures\">
+          <div class="hint">接收端写文件的路径（<b>电脑本地</b>，不是板子）。默认 <code>.\captures\</code> = 项目根下的 <code>captures</code> 目录（相对你运行命令时所在的目录）；以 <code>\</code> 或 <code>/</code> 结尾表示"给个目录"，会自动补 <code>net-年月日-时分秒.bin</code>。改完会自动记在浏览器里。</div>
           <div class="hint" id="netOutHint"></div></div>
         <div class="acts"><button class="pri" id="bNetStart">开始直传</button>
           <button class="warn" id="bNetStop">停止</button></div>
@@ -1848,7 +1849,7 @@ function netMBs(mib) { return (mib * 1.048576).toFixed(2); }
 /* 电脑端保存路径：以 \ 或 / 结尾 = 目录，自动补时间戳文件名 */
 function netOutPath() {
   let p = ($('#netOut') && $('#netOut').value || '').trim();
-  if (!p) p = '.\\artifacts-wr-tlu\\net\\';
+  if (!p) p = '.\\captures\\';
   if (/[\\\/]$/.test(p)) {
     const d = new Date();
     const z = n => (n < 10 ? '0' : '') + n;
@@ -1859,7 +1860,7 @@ function netOutPath() {
 }
 function netCmdText() {
   const port = ($('#netPort').value || '5001').trim();
-  return 'python .\\scripts\\net-recv.py --port ' + port +
+  return 'python pc\\net-recv.py --port ' + port +
     ' --out ' + netOutPath() + ' --seconds ' +
     (parseInt($('#netSecs').value, 10) || 30);
 }
@@ -1984,7 +1985,23 @@ async function netStop() {
 function buildNet() {
   try {
     const saved = localStorage.getItem('tlu.netOut');
-    if (saved) $('#netOut').value = saved;
+    // 旧版默认值（老布局 artifacts-wr-tlu、旧目录 TLU-Web）作废，
+    // 否则浏览器里的旧路径会盖住新的默认值
+    if (saved && !/artifacts-wr-tlu|TLU-Web/i.test(saved)) {
+      $('#netOut').value = saved;
+    } else if (saved) {
+      try { localStorage.removeItem('tlu.netOut'); } catch (e) { }
+    }
+  } catch (e) { }
+  // 电脑 IP 默认取服务端看到的来源地址（就是开着这个页面的那台电脑）；
+  // 用户手改过就记住他的值，下次还用它
+  try {
+    const savedHost = localStorage.getItem('tlu.netHost');
+    if (savedHost) $('#netHost').value = savedHost;
+    else if (S.meta && S.meta.client_ip) $('#netHost').value = S.meta.client_ip;
+    $('#netHost').oninput = () => {
+      try { localStorage.setItem('tlu.netHost', $('#netHost').value); } catch (e) { }
+    };
   } catch (e) { }
   netOutSync();
   $('#netPort').oninput = netOutSync;
