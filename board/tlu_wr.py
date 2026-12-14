@@ -87,7 +87,7 @@ BCR_TABLE = dict((int(k), int(v)) for k, v in (_WR.get("bcr") or {}).items())
 class _Win(object):
     """一段 /dev/mem 窗口。读写一律 32 bit，走 ctypes 指针。"""
 
-    def __init__(self, base, length):
+    def __init__(self, base, length, fake=False):
         self.base = base
         self.length = length
         self.error = None
@@ -95,12 +95,14 @@ class _Win(object):
         self._mm = None
         self._arr = None
         try:
-            self._fd = os.open("/dev/mem", os.O_RDWR | os.O_SYNC)
+            self._fd = os.open("/dev/mem", os.O_RDWR | getattr(os, "O_SYNC", 0))
             self._mm = mmap.mmap(self._fd, length, mmap.MAP_SHARED,
                                  mmap.PROT_READ | mmap.PROT_WRITE, offset=base)
         except (OSError, ValueError) as e:
             self.error = str(e)
-            self._mm = None
+            # sim / Windows：没有 /dev/mem 时用一块零缓冲顶着，
+            # 读回 0、写入只落在内存里，页面照样能看，也不会碰硬件。
+            self._mm = bytearray(length) if fake else None
 
     @property
     def ok(self):
@@ -126,7 +128,7 @@ class _Win(object):
         try:
             if self._mm is not None:
                 self._mm.close()
-        except (BufferError, ValueError):
+        except (AttributeError, BufferError, ValueError):
             pass
         try:
             if self._fd is not None:
@@ -349,7 +351,7 @@ class WrCore(object):
     def __init__(self, sim=False):
         self.sim = sim
         self.lock = threading.Lock()
-        self.win = _Win(WR_BASE, WR_LEN)
+        self.win = _Win(WR_BASE, WR_LEN, fake=sim)
         self.uart = UartLite()
         self.last_read = 0
 

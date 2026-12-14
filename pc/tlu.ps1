@@ -194,11 +194,39 @@ function Invoke-Info {
     Write-Host ('out dir   : ' + $outDir)
     Write-Host ('stream    : ' + $streamSecs + ' s, skip=' + $skip)
 }
+function Test-TcpPortFree([string]$BindAddr, [int]$Port) {
+    # bind for real: cheaper than Test-NetConnection and opens no connection
+    $ip = $null
+    if (-not [System.Net.IPAddress]::TryParse($BindAddr, [ref]$ip)) { return $false }
+    $listener = $null
+    try {
+        $listener = New-Object System.Net.Sockets.TcpListener($ip, $Port)
+        $listener.Start()
+        $listener.Stop()
+        return $true
+    } catch {
+        if ($listener) { try { $listener.Stop() } catch { } }
+        return $false
+    }
+}
 function Invoke-Serve {
-    $p = if ($WebPort) { $WebPort } else { 8080 }
+    $want = if ($WebPort) { [int]$WebPort } else { 8080 }
+    $p = $want
+    if (-not (Test-TcpPortFree $Bind $p)) {
+        $p = 0
+        for ($i = 1; $i -le 20; $i++) {
+            if (Test-TcpPortFree $Bind ($want + $i)) { $p = $want + $i; break }
+        }
+        if ($p -eq 0) {
+            Write-Host ('port ' + $want + '..' + ($want + 20) + ' are all busy; pick one with -WebPort') -ForegroundColor Red
+            return
+        }
+        Write-Host ('port ' + $want + ' is busy (another program holds it), using ' + $p) -ForegroundColor Yellow
+    }
     $script = Join-Path $root 'board\tlu_web.py'
     Write-Step ('serving ' + $Bind + ':' + $p + ' in sim mode (no hardware)')
-    Write-Host ('  open http://' + $Bind + ':' + $p + '/') -ForegroundColor DarkGray
+    Write-Host ('  open http://' + $Bind + ':' + $p + '/') -ForegroundColor Green
+    Write-Host '  Ctrl+C to stop' -ForegroundColor DarkGray
     & python $script --sim -b $Bind -p $p
 }
 

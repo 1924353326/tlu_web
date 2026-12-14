@@ -109,9 +109,10 @@ CAPTURE_DIR = os.environ.get("TLU_CAPTURE_DIR", "/tmp/tlu-capture")
 CAPTURE_RE = re.compile(r"^[A-Za-z0-9_.\-]{1,64}$")
 
 try:
-    import tlu_hw                      # 同目录：阈値 DAC + 事件采集
-except Exception:                      # 装在别处或没这个文件时，页面其它功能照常用
+    import tlu_hw                      # 同目录：阈值 DAC + 事件采集
+except Exception as _e:                # 装在别处 / Windows 上没有 fcntl 时，页面其它功能照常用
     tlu_hw = None
+    sys.stderr.write("tlu_hw 未加载（%s）：阈值/采集/DMA 推流不可用，页面其它功能正常\n" % _e)
 
 try:
     import tlu_wr                      # 同目录：WR 核寄存器窗口 + AXI-UARTLite 命令
@@ -134,7 +135,7 @@ class Tlu(object):
         self._mm = None
         self._fd = None
         if not sim:
-            self._fd = os.open("/dev/mem", os.O_RDWR | os.O_SYNC)
+            self._fd = os.open("/dev/mem", os.O_RDWR | getattr(os, "O_SYNC", 0))
             self._mm = mmap.mmap(self._fd, WINDOW, mmap.MAP_SHARED,
                                  mmap.PROT_READ | mmap.PROT_WRITE,
                                  offset=TLU_BASE)
@@ -1038,7 +1039,18 @@ def main():
         sys.stderr.write("找不到 /dev/mem。若只想调页面，请加 --sim\n")
         return 2
 
-    httpd = Server((args.bind, args.port), Handler)
+    try:
+        httpd = Server((args.bind, args.port), Handler)
+    except OSError as e:
+        code = getattr(e, "winerror", None) or getattr(e, "errno", None)
+        sys.stderr.write("监听 %s:%d 失败：%s\n" % (args.bind, args.port, e))
+        if code in (10013, 10048, 98, 99):
+            sys.stderr.write(
+                "  这个端口被别的程序占着，或落在 Windows 的保留端口段里。\n"
+                "  换个端口：  python board/tlu_web.py --sim -p 8081\n"
+                "  或：        .\\pc\\tlu.ps1 serve -WebPort 8081\n"
+                "  不加端口也行：.\\pc\\tlu.ps1 serve  （会自动挑一个空端口）\n")
+        return 2
     httpd.tlu = tlu
     httpd.token = args.token
     httpd.interval = args.interval
@@ -1061,7 +1073,7 @@ def main():
             httpd.cap = None
             httpd.net = None
     else:
-        sys.stderr.write("未找到 tlu_hw.py，阈值与采集功能不可用\n")
+        sys.stderr.write("tlu_hw 不可用（Windows 没有 fcntl 或文件缺失）：阈值/采集/DMA 推流不可用，页面其它功能正常\n")
 
     if tlu_wr is not None:
         try:
