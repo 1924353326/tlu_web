@@ -200,25 +200,13 @@ function Invoke-BoardSsh {
     $prev = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try {
-        $outFile = Join-Path $env:TEMP ('tlu-ssh-' + [guid]::NewGuid().ToString('N') + '.log')
-        $p = Start-Process -FilePath $ssh `
-            -ArgumentList (@(Get-SshOptions) + @(($User + '@' + $Ip), $Command)) `
-            -PassThru -NoNewWindow `
-            -RedirectStandardOutput $outFile -RedirectStandardError ($outFile + '.err')
-        if (-not $p.WaitForExit($TimeoutSec * 1000)) {
-            Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
-            throw ('ssh command timed out after ' + $TimeoutSec + 's')
+        $out = & $ssh @(Get-SshOptions) ($User + '@' + $Ip) $Command 2>&1
+        $txt = ''
+        if ($out) {
+            $txt = (($out | ForEach-Object { [string]$_ }) -join "`n")
         }
-        $out = ''
-        if (Test-Path $outFile) { $out = [IO.File]::ReadAllText($outFile) }
-        if (Test-Path ($outFile + '.err')) {
-            $err = [IO.File]::ReadAllText($outFile + '.err')
-            # keep everything except the known-hosts banner
-            $err = ($err -split "`n" | Where-Object { $_ -notmatch 'Permanently added' }) -join "`n"
-            if ($err.Trim()) { $out = $out + "`n" + $err }
-        }
-        Remove-Item $outFile, ($outFile + '.err') -Force -ErrorAction SilentlyContinue
-        return $out
+        $txt = ($txt -split "`n" | Where-Object { $_ -notmatch 'Permanently added' }) -join "`n"
+        return $txt
     } finally {
         $ErrorActionPreference = $prev
         Remove-Item $ap -Force -ErrorAction SilentlyContinue
